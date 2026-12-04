@@ -12,6 +12,8 @@ interface ToastItem {
 
 const ToastContext = createContext<((message: string, tone?: Tone) => void) | null>(null)
 
+export { ToastContext }
+
 /** Short confirmation messages, e.g. "Profile saved." Mounted once inside AppShell. */
 export function ToastProvider({ children }: { children: ReactNode }) {
   const [items, setItems] = useState<ToastItem[]>([])

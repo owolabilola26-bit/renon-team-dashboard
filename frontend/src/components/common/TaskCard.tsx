@@ -10,6 +10,12 @@ interface Props {
   showOwner?: boolean
   showPartners?: boolean
   showActions?: boolean
+  draggable?: boolean
+  onDragStart?: () => void
+  onDragEnd?: () => void
+  onDrop?: () => void
+  isDragging?: boolean
+  isBusy?: boolean
 }
 
 export function TaskCard({
@@ -17,6 +23,12 @@ export function TaskCard({
   showOwner = true,
   showPartners = true,
   showActions = false,
+  draggable = false,
+  onDragStart,
+  onDragEnd,
+  onDrop,
+  isDragging = false,
+  isBusy = false,
 }: Props) {
   const statusClass = statusColor(task.status)
   const priorityClass = priorityColor(task.priority)
@@ -24,7 +36,11 @@ export function TaskCard({
 
   return (
     <div
-      className={`border-2 border-line bg-surface p-4 rounded-lg ${overdue ? "border-danger" : ""}`}
+      className={`border-2 ${isDragging ? "border-info" : "border-line"} bg-surface p-4 rounded-lg ${overdue ? "border-danger" : ""} ${draggable ? "cursor-grab active:cursor-grabbing" : ""} ${isBusy ? "opacity-50" : ""}`}
+      draggable={draggable}
+      onDragStart={onDragStart}
+      onDragEnd={onDragEnd}
+      onDrop={onDrop}
     >
       <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3 mb-2">
         <div className="flex-1">

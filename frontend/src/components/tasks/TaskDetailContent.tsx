@@ -4,7 +4,7 @@ import { useState } from "react"
 import Link from "next/link"
 import { useAuth } from "@/features/auth/AuthProvider"
 import { statusColor, statusLabel, priorityColor, priorityLabel } from "@/components/common/TaskBadges"
-import { updateTaskStatus, updateTaskProgress, listSubtasks, createSubtask, updateSubtaskStatus, deleteSubtask } from "@/services/taskService"
+import { updateTaskStatus, updateTaskProgress, listSubtasks, createSubtask, updateSubtaskStatus, deleteSubtask, createTaskUpdate, createHandoverRequest } from "@/services/taskService"
 import { getDisplayName } from "@/utils/displayName"
 import type { TaskWithDetails } from "@/services/taskService"
 import type { TaskStatus, Subtask } from "@/types/database"
@@ -30,6 +30,14 @@ export function TaskDetailContent({ task }: Props) {
 
   const isOwner = profile?.id === task.owner_id
   const canEdit = isAdmin || isOwner
+  const canSubmitForReview = isOwner && task.status === "in_progress"
+  const canApproveOrReturn = isAdmin && task.status === "under_review"
+  const canRequestHandover = isOwner && (task.status === "in_progress" || task.status === "under_review") && task.task_followers?.some((f) => f.slot === 1)
+  const [showingHandoverForm, setShowingHandoverForm] = useState(false)
+  const [handoverReason, setHandoverReason] = useState("")
+  const [handoverWorkCompleted, setHandoverWorkCompleted] = useState("")
+  const [handoverRemainingWork, setHandoverRemainingWork] = useState("")
+  const [handoverNotes, setHandoverNotes] = useState("")
   const statusClass = statusColor(task.status)
   const priorityClass = priorityColor(task.priority)
 
@@ -109,15 +117,78 @@ export function TaskDetailContent({ task }: Props) {
     }
   }
 
+  async function handleSubmitForReview() {
+    setBusy(true)
+    try {
+      await updateTaskStatus(task.id, "under_review")
+      setBusy(false)
+    } catch (e) {
+      setBusy(false)
+      alert(e instanceof Error ? e.message : "Failed to submit for review.")
+    }
+  }
+
+  async function handleApprove() {
+    setBusy(true)
+    try {
+      await updateTaskStatus(task.id, "completed")
+      setBusy(false)
+    } catch (e) {
+      setBusy(false)
+      alert(e instanceof Error ? e.message : "Failed to approve task.")
+    }
+  }
+
+  async function handleReturn() {
+    const reason = window.confirm("Return this task for revision? This will set status back to In Progress.")
+    if (!reason) return
+    setBusy(true)
+    try {
+      await updateTaskStatus(task.id, "in_progress")
+      setBusy(false)
+    } catch (e) {
+      setBusy(false)
+      alert(e instanceof Error ? e.message : "Failed to return task.")
+    }
+  }
+
+  async function handleRequestHandover(e: React.FormEvent) {
+    e.preventDefault()
+    setBusy(true)
+    try {
+      // Get the primary partner (slot 1)
+      const primaryPartner = task.task_followers?.find((f) => f.slot === 1)
+      if (!primaryPartner?.profiles?.id) {
+        alert("No primary partner assigned to this task.")
+        return
+      }
+      await createHandoverRequest({
+        taskId: task.id,
+        toUserId: primaryPartner.profiles.id,
+        reason: handoverReason,
+        workCompleted: handoverWorkCompleted || undefined,
+        remainingWork: handoverRemainingWork || undefined,
+        notes: handoverNotes || undefined,
+      })
+      setShowingHandoverForm(false)
+      setHandoverReason("")
+      setHandoverWorkCompleted("")
+      setHandoverRemainingWork("")
+      setHandoverNotes("")
+    } catch (err) {
+      alert(err instanceof Error ? err.message : "Failed to request handover.")
+    } finally {
+      setBusy(false)
+    }
+  }
+
   async function handleCreateUpdateNote(e: React.FormEvent) {
     e.preventDefault()
     if (!newUpdateNote.trim()) return
     setBusy(true)
     try {
-      // Progress updates are inserted via task_updates table
-      // This requires the task_updates RPC or direct insert
-      // For now, just show a message that this feature needs backend support
-      alert("Progress updates will be saved in the next phase.")
+      await createTaskUpdate(task.id, newUpdateNote)
+      setNewUpdateNote("")
     } catch (err) {
       alert(err instanceof Error ? err.message : "Failed to add update.")
     } finally {
@@ -140,6 +211,51 @@ export function TaskDetailContent({ task }: Props) {
           >
             Change Status
           </button>
+        )}
+        {canEdit && (
+          <Link href={`/tasks/${task.id}/edit`} className="btn-secondary">
+            Edit Task
+          </Link>
+        )}
+        {canRequestHandover && (
+          <button
+            type="button"
+            className="btn-secondary"
+            onClick={() => setShowingHandoverForm(!showingHandoverForm)}
+            disabled={busy}
+          >
+            {showingHandoverForm ? "Cancel Handover" : "Request Handover"}
+          </button>
+        )}
+        {canSubmitForReview && (
+          <button
+            type="button"
+            className="btn-primary"
+            onClick={handleSubmitForReview}
+            disabled={busy}
+          >
+            Submit for Review
+          </button>
+        )}
+        {canApproveOrReturn && (
+          <div className="flex gap-2">
+            <button
+              type="button"
+              className="btn-primary"
+              onClick={handleApprove}
+              disabled={busy}
+            >
+              Approve
+            </button>
+            <button
+              type="button"
+              className="btn-secondary"
+              onClick={handleReturn}
+              disabled={busy}
+            >
+              Return
+            </button>
+          </div>
         )}
       </div>
 
@@ -315,8 +431,74 @@ export function TaskDetailContent({ task }: Props) {
                   >
                     Delete
                   </button>
-                )}
+        )}
+        {canRequestHandover && showingHandoverForm && (
+          <div className="bg-surface border-2 border-line rounded-lg p-4">
+            <h4 className="text-sm font-semibold text-ink mb-3">Request Handover</h4>
+            <form onSubmit={handleRequestHandover} className="space-y-3">
+              <div>
+                <label className="block text-xs font-semibold text-ink mb-1">Reason for handover</label>
+                <textarea
+                  value={handoverReason}
+                  onChange={(e) => setHandoverReason(e.target.value)}
+                  rows={3}
+                  className="field"
+                  placeholder="Why are you handing over this task?"
+                  required
+                />
               </div>
+              <div className="grid gap-3 sm:grid-cols-2">
+                <div>
+                  <label className="block text-xs font-semibold text-ink mb-1">Work completed</label>
+                  <textarea
+                    value={handoverWorkCompleted}
+                    onChange={(e) => setHandoverWorkCompleted(e.target.value)}
+                    rows={2}
+                    className="field"
+                    placeholder="What has been completed so far?"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-ink mb-1">Remaining work</label>
+                  <textarea
+                    value={handoverRemainingWork}
+                    onChange={(e) => setHandoverRemainingWork(e.target.value)}
+                    rows={2}
+                    className="field"
+                    placeholder="What still needs to be done?"
+                  />
+                </div>
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-ink mb-1">Additional notes</label>
+                <textarea
+                  value={handoverNotes}
+                  onChange={(e) => setHandoverNotes(e.target.value)}
+                  rows={2}
+                  className="field"
+                  placeholder="Any additional context for the receiving partner?"
+                />
+              </div>
+              <div className="flex gap-2">
+                <button
+                  type="submit"
+                  className="btn-primary"
+                  disabled={busy || !handoverReason.trim()}
+                >
+                  Request Handover
+                </button>
+                <button
+                  type="button"
+                  className="btn-secondary"
+                  onClick={() => setShowingHandoverForm(false)}
+                >
+                  Cancel
+                </button>
+              </div>
+            </form>
+          </div>
+        )}
+      </div>
             ))}
           </div>
         )}

@@ -412,3 +412,106 @@ export function countOverdueTasks(tasks: TaskWithDetails[]): number {
     return new Date(t.due_date) < today;
   }).length;
 }
+
+/**
+ * Add a progress update / comment to a task.
+ * Only the task owner, a follow-up partner, or an admin can post.
+ */
+export async function createTaskUpdate(taskId: string, note: string): Promise<string> {
+  const { data, error } = await supabase
+    .from("task_updates")
+    .insert({ task_id: taskId, note })
+    .select("id")
+    .single()
+
+  if (error) throw new Error(friendlyMessage(error))
+  return data.id
+}
+
+/**
+ * Handover request types.
+ */
+export interface HandoverRequest {
+  id: string
+  task_id: string
+  from_user_id: string
+  to_user_id: string
+  reason: string
+  work_completed: string | null
+  remaining_work: string | null
+  notes: string | null
+  status: 'pending' | 'accepted' | 'declined'
+  decided_at: string | null
+  decided_by: string | null
+  created_at: string
+}
+
+/**
+ * Create a handover request. Only the task owner can request, and only to an assigned
+ * follow-up partner (enforced by RLS).
+ */
+export async function createHandoverRequest({
+  taskId,
+  toUserId,
+  reason,
+  workCompleted,
+  remainingWork,
+  notes,
+}: {
+  taskId: string
+  toUserId: string
+  reason: string
+  workCompleted?: string
+  remainingWork?: string
+  notes?: string
+}): Promise<string> {
+  const { data, error } = await supabase
+    .from("handover_requests")
+    .insert({
+      task_id: taskId,
+      from_user_id: (await supabase.auth.getSession()).data.session?.user.id,
+      to_user_id: toUserId,
+      reason,
+      work_completed: workCompleted ?? null,
+      remaining_work: remainingWork ?? null,
+      notes: notes ?? null,
+    })
+    .select("id")
+    .single()
+
+  if (error) throw new Error(friendlyMessage(error))
+  return data.id
+}
+
+/**
+ * Accept or decline a handover request. Only the assigned partner can respond
+ * (enforced by RLS).
+ */
+export async function respondToHandoverRequest(
+  requestId: string,
+  accept: boolean
+): Promise<void> {
+  const { error } = await supabase
+    .from("handover_requests")
+    .update({
+      status: accept ? "accepted" : "declined",
+      decided_at: new Date().toISOString(),
+      decided_by: (await supabase.auth.getSession()).data.session?.user.id,
+    })
+    .eq("id", requestId)
+    .eq("status", "pending")
+
+  if (error) throw new Error(friendlyMessage(error))
+}
+
+/**
+ * Get pending handover requests for a user (as the assigned partner).
+ */
+export async function getPendingHandoverRequests(): Promise<HandoverRequest[]> {
+  const { data, error } = await supabase.rpc("get_pending_handover_requests", {
+    p_user_id: (await supabase.auth.getSession()).data.session?.user.id,
+  })
+
+  if (error) throw new Error(friendlyMessage(error))
+  return (data ?? []) as HandoverRequest[]
+}

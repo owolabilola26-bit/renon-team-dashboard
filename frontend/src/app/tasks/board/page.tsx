@@ -1,0 +1,144 @@
+"use client";
+
+export const dynamic = "force-dynamic";
+
+import { useCallback, useContext, useEffect, useMemo, useState } from "react";
+import { ProtectedPage } from "@/components/ProtectedPage";
+import { PageHeader } from "@/components/common/PageHeader";
+import { TaskCard } from "@/components/common/TaskCard";
+import { listTasks } from "@/services/taskService";
+import { updateTaskStatus } from "@/services/taskService";
+import { useAuth } from "@/features/auth/AuthProvider";
+import { ToastContext } from "@/components/common/Toast";
+import type { TaskWithDetails } from "@/services/taskService";
+import type { TaskStatus } from "@/types/database";
+
+const STATUS_COLUMNS: { id: TaskStatus; label: string }[] = [
+  { id: "todo", label: "To Do" },
+  { id: "in_progress", label: "In Progress" },
+  { id: "under_review", label: "Under Review" },
+  { id: "blocked", label: "Blocked / Needs Attention" },
+  { id: "completed", label: "Completed" },
+];
+
+export default function TaskBoard() {
+  const { isAdmin } = useAuth();
+  const toastCtx = useContext(ToastContext)
+  const toast = useMemo(() => toastCtx ? toastCtx : () => {}, [toastCtx])
+  const [tasks, setTasks] = useState<TaskWithDetails[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [draggingId, setDraggingId] = useState<string | null>(null);
+  const [busyTaskId, setBusyTaskId] = useState<string | null>(null);
+
+  const loadTasks = useCallback(async () => {
+    setLoading(true);
+    setError(null);
+    try {
+      const list = await listTasks();
+      setTasks(list);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Failed to load tasks.");
+      toast(e instanceof Error ? e.message : "Failed to load tasks.", "error");
+    } finally {
+      setLoading(false);
+    }
+  }, [toast]);
+
+  useEffect(() => {
+    loadTasks();
+  }, [loadTasks]);
+
+  const columns = STATUS_COLUMNS.map((col) => ({
+    ...col,
+    tasks: tasks.filter((t) => t.status === col.id),
+  }));
+
+  const handleDragStart = (id: string) => {
+    setDraggingId(id);
+  };
+
+  const handleDragEnd = () => {
+    setDraggingId(null);
+  };
+
+  const handleDrop = async (targetStatus: TaskStatus, taskId: string) => {
+    if (taskId === draggingId || targetStatus === draggingStatus(draggingId, tasks)) return;
+    setBusyTaskId(taskId);
+    try {
+      await updateTaskStatus(taskId, targetStatus);
+      toast("Task status updated.");
+      await loadTasks();
+    } catch (e) {
+      toast(e instanceof Error ? e.message : "Failed to update status.", "error");
+    } finally {
+      setBusyTaskId(null);
+    }
+  };
+
+  return (
+    <ProtectedPage>
+      <PageHeader
+        title="Task Board"
+        description="Drag tasks between columns to update their status."
+      />
+      {error && (
+        <div className="mb-4 p-3 rounded-md bg-destructive/10 text-destructive border border-destructive/20">
+          {error}
+        </div>
+      )}
+      <div className="flex items-center justify-between mb-6">
+        <h2 className="text-lg font-bold">Task Board</h2>
+        {isAdmin && (
+          <a href="/tasks/new" className="btn-primary">
+            New Task
+          </a>
+        )}
+      </div>
+      {loading && <p className="text-sm text-muted">Loading tasks…</p>}
+      {!loading && (
+        <div className="flex flex-col lg:flex-row gap-4 h-[calc(100vh-200px)] overflow-hidden">
+          {columns.map((col) => (
+            <div
+              key={col.id}
+              className="flex-1 min-w-[280px] flex flex-col border-2 border-line rounded-lg bg-surface"
+            >
+              <div className="flex items-center justify-between px-4 py-3 border-b-2 border-line">
+                <h3 className="text-base font-bold text-ink">{col.label}</h3>
+                <span className="text-xs font-medium text-muted">{col.tasks.length}</span>
+              </div>
+              <div className="flex-1 overflow-y-auto p-3 space-y-3">
+                {col.tasks.length === 0 && (
+                  <p className="text-sm text-muted text-center italic">
+                    {col.id === "completed" ? "No completed tasks yet." : "No tasks."}
+                  </p>
+                )}
+                {col.tasks.map((t) => (
+                  <TaskCard
+                    key={t.id}
+                    task={t}
+                    showOwner={true}
+                    showPartners={true}
+                    showActions={false}
+                    draggable={true}
+                    onDragStart={() => handleDragStart(t.id)}
+                    onDragEnd={handleDragEnd}
+                    onDrop={() => handleDrop(col.id, t.id)}
+                    isDragging={draggingId === t.id}
+                    isBusy={busyTaskId === t.id}
+                  />
+                ))}
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+    </ProtectedPage>
+  );
+}
+
+function draggingStatus(id: string | null, tasks: TaskWithDetails[]): TaskStatus | null {
+  if (!id) return null;
+  const t = tasks.find((x) => x.id === id);
+  return t ? t.status : null;
+}
