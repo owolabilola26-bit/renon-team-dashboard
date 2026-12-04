@@ -1,6 +1,6 @@
 import { supabase } from "@/lib/supabase"
 import { friendlyMessage } from "./errors"
-import type { Profile, Task, TaskStatus, TaskPriority } from "@/types/database"
+import type { Profile, Task, TaskStatus, TaskPriority, MonthlyGoal, Subtask } from "@/types/database"
 
 /**
  * All task database operations live here.
@@ -268,6 +268,120 @@ export async function getAvailableOwners(): Promise<Profile[]> {
 
   if (error) throw new Error(friendlyMessage(error))
   return (data ?? []) as Profile[]
+}
+
+/**
+ * Monthly goal types.
+ */
+export interface MonthlyGoalInput {
+  title: string
+  expected_outcome: string
+  month: string
+  deadline: string | null
+  status: 'active' | 'completed' | 'archived'
+}
+
+/**
+ * Fetch all monthly goals (all active members can view).
+ */
+export async function listGoals(): Promise<MonthlyGoal[]> {
+  const { data, error } = await supabase
+    .from("monthly_goals")
+    .select("*")
+    .order("created_at", { ascending: false })
+
+  if (error) throw new Error(friendlyMessage(error))
+  return (data ?? []) as MonthlyGoal[]
+}
+
+/**
+ * Create a monthly goal (admin only).
+ */
+export async function createGoal(goal: MonthlyGoalInput): Promise<string> {
+  const { data, error } = await supabase
+    .from("monthly_goals")
+    .insert(goal)
+    .select("id")
+    .single()
+
+  if (error) throw new Error(friendlyMessage(error))
+  return data.id
+}
+
+/**
+ * Update a monthly goal (admin only).
+ */
+export async function updateGoal(id: string, updates: Partial<MonthlyGoalInput>): Promise<void> {
+  const { error } = await supabase
+    .from("monthly_goals")
+    .update(updates)
+    .eq("id", id)
+
+  if (error) throw new Error(friendlyMessage(error))
+}
+
+/**
+ * Delete a monthly goal (admin only).
+ */
+export async function deleteGoal(id: string): Promise<void> {
+  const { error } = await supabase
+    .from("monthly_goals")
+    .delete()
+    .eq("id", id)
+
+  if (error) throw new Error(friendlyMessage(error))
+}
+
+/**
+ * Fetch subtasks for a task.
+ */
+export async function listSubtasks(taskId: string): Promise<Subtask[]> {
+  const { data, error } = await supabase
+    .from("subtasks")
+    .select("*")
+    .eq("task_id", taskId)
+    .order("created_at", { ascending: true })
+
+  if (error) throw new Error(friendlyMessage(error))
+  return (data ?? []) as Subtask[]
+}
+
+/**
+ * Create a subtask. Admin or task owner only (enforced by RLS).
+ */
+export async function createSubtask(taskId: string, title: string, description?: string, dueDate?: string): Promise<string> {
+  const { data, error } = await supabase
+    .from("subtasks")
+    .insert({ task_id: taskId, title, description: description ?? null, due_date: dueDate ?? null })
+    .select("id")
+    .single()
+
+  if (error) throw new Error(friendlyMessage(error))
+  return data.id
+}
+
+/**
+ * Update subtask status. Admin or task owner only (enforced by RLS).
+ */
+export async function updateSubtaskStatus(subtaskId: string, status: 'todo' | 'in_progress' | 'done'): Promise<void> {
+  const { error } = await supabase
+    .from("subtasks")
+    .update({ status })
+    .eq("id", subtaskId)
+
+  if (error) throw new Error(friendlyMessage(error))
+}
+
+/**
+ * Delete a subtask. Admin or task owner only (enforced by RLS).
+ */
+export async function deleteSubtask(subtaskId: string): Promise<void> {
+  const { error } = await supabase
+    .from("subtasks")
+    .delete()
+    .eq("id", subtaskId)
+
+  if (error) throw new Error(friendlyMessage(error))
 }
 
 /**

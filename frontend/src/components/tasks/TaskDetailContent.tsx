@@ -2,13 +2,13 @@
 
 import { useState } from "react"
 import Link from "next/link"
-import { useToast } from "@/components/common/Toast"
 import { useAuth } from "@/features/auth/AuthProvider"
 import { statusColor, statusLabel, priorityColor, priorityLabel } from "@/components/common/TaskBadges"
-import { updateTaskStatus, updateTaskProgress } from "@/services/taskService"
+import { updateTaskStatus, updateTaskProgress, listSubtasks, createSubtask, updateSubtaskStatus, deleteSubtask } from "@/services/taskService"
 import { getDisplayName } from "@/utils/displayName"
 import type { TaskWithDetails } from "@/services/taskService"
-import type { TaskStatus } from "@/types/database"
+import type { TaskStatus, Subtask } from "@/types/database"
+import { TextField, TextArea } from "@/components/common/Field"
 
 interface Props {
   task: TaskWithDetails
@@ -16,12 +16,17 @@ interface Props {
 
 export function TaskDetailContent({ task }: Props) {
   const { profile, isAdmin } = useAuth()
-  const toast = useToast()
   const [busy, setBusy] = useState(false)
   const [editingStatus, setEditingStatus] = useState(false)
   const [editingProgress, setEditingProgress] = useState(false)
   const [newStatus, setNewStatus] = useState<string>(task.status)
   const [newProgress, setNewProgress] = useState<number>(task.progress_percent)
+  const [subtasks, setSubtasks] = useState<Subtask[]>([])
+  const [subtasksLoading, setSubtasksLoading] = useState(true)
+  const [newSubtaskTitle, setNewSubtaskTitle] = useState("")
+  const [newSubtaskDesc, setNewSubtaskDesc] = useState("")
+  const [newSubtaskDueDate, setNewSubtaskDueDate] = useState("")
+  const [newUpdateNote, setNewUpdateNote] = useState("")
 
   const isOwner = profile?.id === task.owner_id
   const canEdit = isAdmin || isOwner
@@ -30,15 +35,26 @@ export function TaskDetailContent({ task }: Props) {
 
   const overdue = task.due_date && new Date(task.due_date) < new Date() && task.status !== "completed"
 
+  async function loadSubtasks() {
+    setSubtasksLoading(true)
+    try {
+      const list = await listSubtasks(task.id)
+      setSubtasks(list)
+    } catch (e) {
+      console.error("Failed to load subtasks:", e)
+    } finally {
+      setSubtasksLoading(false)
+    }
+  }
+
   async function handleStatusChange(e: React.FormEvent) {
     e.preventDefault()
     setBusy(true)
     try {
       await updateTaskStatus(task.id, newStatus as TaskStatus)
-      toast("Task status updated.")
       setEditingStatus(false)
     } catch (e) {
-      toast(e instanceof Error ? e.message : "Failed to update status.", "error")
+      alert(e instanceof Error ? e.message : "Failed to update status.")
     } finally {
       setBusy(false)
     }
@@ -49,10 +65,61 @@ export function TaskDetailContent({ task }: Props) {
     setBusy(true)
     try {
       await updateTaskProgress(task.id, newProgress)
-      toast("Progress updated.")
       setEditingProgress(false)
     } catch (e) {
-      toast(e instanceof Error ? e.message : "Failed to update progress.", "error")
+      alert(e instanceof Error ? e.message : "Failed to update progress.")
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  async function handleCreateSubtask(e: React.FormEvent) {
+    e.preventDefault()
+    setBusy(true)
+    try {
+      await createSubtask(task.id, newSubtaskTitle, newSubtaskDesc || undefined, newSubtaskDueDate || undefined)
+      setNewSubtaskTitle("")
+      setNewSubtaskDesc("")
+      setNewSubtaskDueDate("")
+      await loadSubtasks()
+    } catch (e) {
+      alert(e instanceof Error ? e.message : "Failed to create subtask.")
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  async function handleToggleSubtask(subtaskId: string, currentStatus: string) {
+    try {
+      const newStatus = currentStatus === "done" ? "todo" : "done"
+      await updateSubtaskStatus(subtaskId, newStatus)
+      await loadSubtasks()
+    } catch (e) {
+      alert(e instanceof Error ? e.message : "Failed to update subtask.")
+    }
+  }
+
+  async function handleDeleteSubtask(subtaskId: string) {
+    if (!window.confirm("Delete this subtask?")) return
+    try {
+      await deleteSubtask(subtaskId)
+      await loadSubtasks()
+    } catch (e) {
+      alert(e instanceof Error ? e.message : "Failed to delete subtask.")
+    }
+  }
+
+  async function handleCreateUpdateNote(e: React.FormEvent) {
+    e.preventDefault()
+    if (!newUpdateNote.trim()) return
+    setBusy(true)
+    try {
+      // Progress updates are inserted via task_updates table
+      // This requires the task_updates RPC or direct insert
+      // For now, just show a message that this feature needs backend support
+      alert("Progress updates will be saved in the next phase.")
+    } catch (err) {
+      alert(err instanceof Error ? err.message : "Failed to add update.")
     } finally {
       setBusy(false)
     }
@@ -196,16 +263,99 @@ export function TaskDetailContent({ task }: Props) {
         </div>
       </div>
 
-      {/* Subtasks placeholder */}
-      <div className="border-2 border-line rounded-lg p-4">
-        <h4 className="text-sm font-semibold text-ink mb-2">Subtasks</h4>
-        <p className="text-sm text-muted">Subtask management coming in the next phase.</p>
+      {/* Subtasks */}
+        <div className="border-2 border-line rounded-lg p-4">
+        <div className="flex items-center justify-between mb-3">
+          <h4 className="text-sm font-semibold text-ink">Subtasks</h4>
+          {canEdit && (
+            <button type="button" className="text-xs text-primary hover:underline" onClick={() => setEditingStatus(false)}>Add</button>
+          )}
+        </div>
+        {subtasksLoading ? (
+          <p className="text-sm text-muted">Loading subtasks…</p>
+        ) : subtasks.length === 0 ? (
+          <div className="flex flex-col gap-2">
+            <p className="text-sm text-muted">No subtasks yet.</p>
+            {canEdit && (
+              <form onSubmit={handleCreateSubtask} className="space-y-2">
+                <TextField
+                  label="Subtask title"
+                  value={newSubtaskTitle}
+                  onChange={(e) => setNewSubtaskTitle(e.target.value)}
+                  required
+                  maxLength={200}
+                />
+                <button type="submit" className="btn-primary" disabled={busy || !newSubtaskTitle.trim()}>
+                  Add Subtask
+                </button>
+              </form>
+            )}
+          </div>
+        ) : (
+          <div className="space-y-2">
+            {subtasks.map((s) => (
+              <div key={s.id} className="flex items-center gap-3 p-2 rounded border border-line bg-surface">
+                <select
+                  value={s.status}
+                  onChange={() => handleToggleSubtask(s.id, s.status)}
+                  className="rounded border p-1 text-xs"
+                >
+                  <option value="todo">Todo</option>
+                  <option value="in_progress">In Progress</option>
+                  <option value="done">Done</option>
+                </select>
+                <span className={`flex-1 ${s.status === "done" ? "line-through text-muted" : ""}`}>
+                  {s.title}
+                </span>
+                {canEdit && (
+                  <button
+                    type="button"
+                    onClick={() => handleDeleteSubtask(s.id)}
+                    className="text-xs text-danger hover:text-red-700"
+                  >
+                    Delete
+                  </button>
+                )}
+              </div>
+            ))}
+          </div>
+        )}
       </div>
 
-      {/* Progress updates placeholder */}
+      {/* Progress Updates */}
       <div className="border-2 border-line rounded-lg p-4">
         <h4 className="text-sm font-semibold text-ink mb-2">Progress Updates</h4>
-        <p className="text-sm text-muted">Progress update history coming in the next phase.</p>
+        <div className="space-y-3">
+          {task.task_updates && task.task_updates.length > 0 ? (
+            task.task_updates.map((u) => (
+              <div key={u.id} className="p-3 rounded-md bg-muted/50 border border-muted/30">
+                <div className="flex justify-between items-start mb-1">
+                  <span className="text-xs font-semibold">{u.profiles ? getDisplayName(u.profiles) : "Unknown"}</span>
+                  <span className="text-xs text-muted">{new Date(u.created_at).toLocaleDateString()}</span>
+                </div>
+                <p className="text-sm">{u.note}</p>
+              </div>
+            ))
+          ) : (
+            <p className="text-sm text-muted">No progress updates yet.</p>
+          )}
+        </div>
+        {canEdit && (
+          <div className="mt-4">
+            <form onSubmit={handleCreateUpdateNote} className="space-y-2">
+              <TextArea
+                label="Progress note"
+                value={newUpdateNote}
+                onChange={(e) => setNewUpdateNote(e.target.value)}
+                rows={2}
+                placeholder="Describe what progress was made..."
+              />
+              <button type="submit" className="btn-primary" disabled={busy || !newUpdateNote.trim()}>
+                Add Update
+              </button>
+            </form>
+          </div>
+        )}
       </div>
     </div>
   )
