@@ -1,0 +1,29 @@
+# Secrets: never commit these
+.env
+.env.*
+!.env.example
+.dev.vars
+
+# Dependencies and build output
+node_modules/
+dist/
+.wrangler/
+.next/
+out/
+build/
+
+# Supabase CLI local state
+supabase/.temp/
+supabase/.branches/
+
+# Misc
+.DS_Store
+*.log
+*.tsbuildinfo
+next-env.d.ts
+
+# Vercel
+.vercel
+
+# Original Vite project (kept on disk as reference, not committed)
+renon-dashboard/

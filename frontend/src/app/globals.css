@@ -1,0 +1,71 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* Brand heading font. The file goes in public/fonts (see README there); until it exists the
+   browser quietly falls back to Poppins. */
+@font-face {
+  font-family: 'Pixeloid Sans';
+  src: url('/fonts/PixeloidSans-Bold.woff2') format('woff2'), url('/fonts/PixeloidSans-Bold.ttf') format('truetype');
+  font-weight: 700;
+  font-display: swap;
+}
+
+/* ---------- Colour tokens (Renon brand: Neon Yellow #FAEC21, Black #000000, Gamma Blue #10B6DE) ----------
+   Values are "R G B" so Tailwind can add transparency. Dark is the brand's home look. */
+:root {
+  --c-page: 255 255 255;
+  --c-surface: 245 245 244;
+  --c-raised: 255 255 255;
+  --c-line: 206 206 204;
+  --c-ink: 0 0 0;
+  --c-muted: 94 94 92;
+  --c-accent: 250 236 33;
+  --c-on-accent: 0 0 0;
+  --c-info: 8 124 154;
+  --c-danger: 190 30 45;
+  --c-success: 21 128 61;
+  --c-shadow: 0 0 0;
+  --background: #ffffff;
+  --foreground: #000000;
+}
+
+.dark {
+  --c-page: 0 0 0;
+  --c-surface: 16 16 16;
+  --c-raised: 26 26 26;
+  --c-line: 64 64 64;
+  --c-ink: 255 255 255;
+  --c-muted: 168 168 166;
+  --c-accent: 250 236 33;
+  --c-on-accent: 0 0 0;
+  --c-info: 16 182 222;
+  --c-danger: 255 107 107;
+  --c-success: 74 222 128;
+  --c-shadow: 16 182 222;
+  --background: #000000;
+  --foreground: #ffffff;
+}
+
+@layer base {
+  html { color-scheme: light; }
+  html.dark { color-scheme: dark; }
+  body { @apply bg-page text-ink font-sans antialiased; font-weight: 400; }
+  h1, h2, h3 { @apply font-pixel font-bold; }
+  :focus-visible { outline: 3px solid rgb(var(--c-info)); outline-offset: 2px; }
+  ::selection { background: rgb(var(--c-accent)); color: #000; }
+}
+
+@layer components {
+  .btn {
+    @apply inline-flex items-center justify-center gap-2 border-2 border-ink px-4 py-2.5 text-sm font-medium transition-transform
+           disabled:cursor-not-allowed disabled:opacity-50;
+  }
+  .btn-primary { @apply btn bg-accent text-on-accent shadow-pixel-sm enabled:hover:-translate-x-px enabled:hover:-translate-y-px enabled:active:translate-x-px enabled:active:translate-y-px enabled:active:shadow-none; }
+  .btn-secondary { @apply btn bg-transparent text-ink enabled:hover:bg-raised; }
+  .field { @apply w-full border-2 border-line bg-page px-3 py-2.5 text-sm text-ink placeholder:text-muted focus:border-ink; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * { transition: none !important; animation: none !important; }
+}
