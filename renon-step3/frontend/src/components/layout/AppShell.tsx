@@ -1,0 +1,58 @@
+"use client";
+
+import { useEffect, useState } from 'react';
+import { usePathname } from 'next/navigation';
+import { Menu } from 'lucide-react';
+import { SymbolMark } from '@/components/common/Logo';
+import { ToastProvider } from '@/components/common/Toast';
+import { Sidebar } from './Sidebar';
+
+/**
+ * The frame around every signed in page: a fixed sidebar on large screens,
+ * and a top bar with a slide-in menu on tablets and phones.
+ * Also hosts the toast messages ("Profile saved.") for every page inside it.
+ */
+export function AppShell({ children }: { children: React.ReactNode }) {
+  const [open, setOpen] = useState(false);
+  const pathname = usePathname();
+
+  useEffect(() => { setOpen(false); }, [pathname]);
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setOpen(false); };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [open]);
+
+  return (
+    <ToastProvider>
+      <div className="min-h-screen lg:flex">
+        <aside className="hidden w-64 shrink-0 border-r-2 border-line bg-surface lg:fixed lg:inset-y-0 lg:block">
+          <Sidebar />
+        </aside>
+
+        <div className="flex items-center justify-between border-b-2 border-line bg-surface px-4 py-3 lg:hidden">
+          <SymbolMark className="h-5" />
+          <button type="button" onClick={() => setOpen(true)} className="btn-secondary px-3" aria-label="Open menu" aria-expanded={open}>
+            <Menu size={18} aria-hidden />
+          </button>
+        </div>
+
+        {open && (
+          <div className="fixed inset-0 z-40 lg:hidden">
+            <button type="button" className="absolute inset-0 bg-black/70" onClick={() => setOpen(false)} aria-label="Close menu" />
+            <aside className="absolute inset-y-0 left-0 w-72 max-w-[85vw] border-r-2 border-line bg-surface">
+              <Sidebar onNavigate={() => setOpen(false)} />
+            </aside>
+          </div>
+        )}
+
+        <main className="min-w-0 flex-1 lg:pl-64">
+          <div className="mx-auto max-w-6xl px-4 py-8 sm:px-8 sm:py-10">
+            {children}
+          </div>
+        </main>
+      </div>
+    </ToastProvider>
+  );
+}
