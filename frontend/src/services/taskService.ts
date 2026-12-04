@@ -182,6 +182,36 @@ export async function createTask({
   })
 
   if (error) throw new Error(friendlyMessage(error))
+  
+  // Notify owner and partners
+  const session = await supabase.auth.getSession()
+  const actorId = session.data.session?.user.id
+  const actorName = (await supabase.from("profiles").select("full_name").eq("id", actorId).single()).data?.full_name || "Someone"
+  
+  await createNotification({
+    userId: ownerId,
+    taskId: data as string,
+    type: "task_created",
+    title: "New task assigned",
+    message: `${actorName} assigned you to task "${title}".`,
+  })
+  await createNotification({
+    userId: primaryPartnerId,
+    taskId: data as string,
+    type: "task_created",
+    title: "New task assigned",
+    message: `${actorName} assigned you as follow-up partner to task "${title}".`,
+  })
+  if (secondPartnerId) {
+    await createNotification({
+      userId: secondPartnerId,
+      taskId: data as string,
+      type: "task_created",
+      title: "New task assigned",
+      message: `${actorName} assigned you as second follow-up partner to task "${title}".`,
+    })
+  }
+  
   return data as string
 }
 
@@ -230,6 +260,45 @@ export async function updateTaskStatus(id: string, status: TaskStatus): Promise<
     .eq("id", id)
 
   if (error) throw new Error(friendlyMessage(error))
+
+  // Notify task owner and followers of status change
+  try {
+    const { data: task } = await supabase
+      .from("tasks")
+      .select("owner_id, title")
+      .eq("id", id)
+      .single()
+    const session = await supabase.auth.getSession()
+    const actorId = session.data.session?.user.id
+    const actorName = (await supabase.from("profiles").select("full_name").eq("id", actorId).single()).data?.full_name || "Someone"
+    
+    if (task?.owner_id && task.owner_id !== actorId) {
+      await createNotification({
+        userId: task.owner_id,
+        taskId: id,
+        type: "status_changed",
+        title: "Task status changed",
+        message: `${actorName} changed task "${task.title}" status to ${status}.`,
+      })
+    }
+    const { data: followers } = await supabase
+      .from("task_followers")
+      .select("user_id")
+      .eq("task_id", id)
+    followers?.forEach(async (f) => {
+      if (f.user_id !== actorId && task?.title) {
+        await createNotification({
+          userId: f.user_id,
+          taskId: id,
+          type: "status_changed",
+          title: "Task status changed",
+          message: `${actorName} changed task "${task.title}" status to ${status}.`,
+        })
+      }
+    })
+  } catch {
+    // Notification failures shouldn't block status updates
+  }
 }
 
 /**
@@ -425,6 +494,46 @@ export async function createTaskUpdate(taskId: string, note: string): Promise<st
     .single()
 
   if (error) throw new Error(friendlyMessage(error))
+
+  // Notify task owner and followers of progress update
+  try {
+    const { data: task } = await supabase
+      .from("tasks")
+      .select("owner_id, title")
+      .eq("id", taskId)
+      .single()
+    const session = await supabase.auth.getSession()
+    const actorId = session.data.session?.user.id
+    const actorName = (await supabase.from("profiles").select("full_name").eq("id", actorId).single()).data?.full_name || "Someone"
+    
+    if (task?.owner_id && task.owner_id !== actorId && task?.title) {
+      await createNotification({
+        userId: task.owner_id,
+        taskId,
+        type: "progress_update",
+        title: "Progress update",
+        message: `${actorName} added a progress update to "${task.title}".`,
+      })
+    }
+    const { data: followers } = await supabase
+      .from("task_followers")
+      .select("user_id")
+      .eq("task_id", taskId)
+    followers?.forEach(async (f) => {
+      if (f.user_id !== actorId && task?.title) {
+        await createNotification({
+          userId: f.user_id,
+          taskId,
+          type: "progress_update",
+          title: "Progress update",
+          message: `${actorName} added a progress update to "${task.title}".`,
+        })
+      }
+    })
+  } catch {
+    // Notification failures shouldn't block progress updates
+  }
+
   return data.id
 }
 
@@ -563,4 +672,67 @@ export async function listActivity(): Promise<ActivityRecord[]> {
     created_at: a.created_at,
     actor_name: a.actor?.full_name ?? "Unknown",
   }))
+}
+
+/**
+ * Notification types.
+ */
+export interface Notification {
+  id: string
+  user_id: string
+  task_id: string | null
+  type: string
+  title: string
+  message: string
+  read_at: string | null
+  created_at: string
+}
+
+/**
+ * Fetch notifications for the current user.
+ */
+export async function listNotifications(): Promise<Notification[]> {
+  const { data, error } = await supabase
+    .from("notifications")
+    .select("*")
+    .order("created_at", { ascending: false })
+    .limit(50)
+
+  if (error) throw new Error(friendlyMessage(error))
+  return (data ?? []) as Notification[]
+}
+
+/**
+ * Mark notifications as read for the current user.
+ */
+export async function markNotificationsRead(): Promise<void> {
+  const { data } = await supabase.auth.getSession()
+  const userId = data?.session?.user.id
+  if (!userId) return
+
+  const { error } = await supabase.rpc("mark_notifications_read", { p_user_id: userId })
+  if (error) throw new Error(friendlyMessage(error))
+}
+
+/**
+ * Create a notification. Internal use only.
+ */
+export async function createNotification({
+  userId,
+  taskId,
+  type,
+  title,
+  message,
+}: {
+  userId: string
+  taskId?: string
+  type: string
+  title: string
+  message: string
+}): Promise<void> {
+  const { error } = await supabase
+    .from("notifications")
+    .insert({ user_id: userId, task_id: taskId ?? null, type, title, message })
+
+  if (error) throw new Error(friendlyMessage(error))
 }

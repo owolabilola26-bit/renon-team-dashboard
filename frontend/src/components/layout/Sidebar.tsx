@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { LogOut, X } from "lucide-react";
+import { LogOut, X, Bell } from "lucide-react";
 import { useAuth } from "@/features/auth/AuthProvider";
 import { WordMark } from "@/components/common/Logo";
 import { ThemeToggle } from "@/components/common/ThemeToggle";
@@ -62,6 +62,9 @@ export function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
         {isAdmin && <p className="inline-block border-2 border-ink bg-accent px-2 py-0.5 text-xs font-medium text-on-accent">Admin</p>}
         <div className="flex gap-2">
           <ThemeToggle className="flex-1" />
+          <Link href="/notifications" onClick={onNavigate} className="px-3 py-2" aria-label="Notifications">
+            <Bell size={18} aria-hidden />
+          </Link>
           <button type="button" onClick={() => void signOut()} className="btn-secondary px-3" aria-label="Sign out"><LogOut size={16} aria-hidden /></button>
         </div>
       </div>
