@@ -13,7 +13,7 @@ export function ProtectedPage({
   children: React.ReactNode;
   requireAdmin?: boolean;
 }) {
-  const { status, isAdmin, signOut } = useAuth();
+  const { status, profile, isAdmin, signOut, refreshProfile } = useAuth();
   const router = useRouter();
   const pathname = usePathname();
   const [mounted, setMounted] = useState(false);
@@ -22,31 +22,45 @@ export function ProtectedPage({
     setMounted(true);
     if (status === 'loading') return;
     if (status === 'signed_out') { router.replace('/login'); return; }
-    if (requireAdmin && !isAdmin) { router.replace('/'); return; }
+    if (requireAdmin && status === 'ready' && !isAdmin) { router.replace('/'); return; }
   }, [status, isAdmin, router, pathname, requireAdmin]);
 
   if (!mounted || status === 'loading') return <LoadingScreen />;
   if (status === 'signed_out') return null;
 
-  // Pending approval (signed up but not yet active) — show waiting screen
+  // Signed in but not active: either brand new (waiting for approval) or deactivated.
   if (status === 'inactive') {
+    const wasApproved = Boolean(profile?.approved_at);
     return (
-      <FullScreenMessage title="Account not yet approved">
-        <p>Your account is not active yet. The team coordinator will review and approve your access. Please check back soon.</p>
-        <div className="flex flex-wrap justify-center gap-3 mt-4">
-          <button type="button" className="btn-secondary" onClick={() => void signOut()}>Sign out</button>
-        </div>
+      <FullScreenMessage
+        title={wasApproved ? "Your account is deactivated" : "Account not yet approved"}
+        actions={<button type="button" className="btn-secondary" onClick={() => void signOut()}>Sign out</button>}
+      >
+        {wasApproved
+          ? "Your access has been switched off. Ask the team coordinator if you think this is a mistake."
+          : "Your account is waiting for the team coordinator to approve it. Please check back soon."}
       </FullScreenMessage>
     );
   }
 
   if (status === 'profile_error') {
     return (
-      <FullScreenMessage title="We could not load your profile">
+      <FullScreenMessage
+        title="We could not load your profile"
+        actions={
+          <>
+            <button type="button" className="btn-primary" onClick={() => void refreshProfile()}>Try again</button>
+            <button type="button" className="btn-secondary" onClick={() => void signOut()}>Sign out</button>
+          </>
+        }
+      >
         Check your connection and try again. If it keeps happening, tell the team coordinator.
       </FullScreenMessage>
     );
   }
+
+  // Never flash an admin page to a member while the redirect is happening.
+  if (requireAdmin && !isAdmin) return <LoadingScreen />;
 
   return <AppShell>{children}</AppShell>;
 }

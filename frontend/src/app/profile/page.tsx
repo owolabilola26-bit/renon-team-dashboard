@@ -2,11 +2,54 @@
 
 import { ProtectedPage } from "@/components/ProtectedPage";
 import { PageHeader } from "@/components/common/PageHeader";
+import { Avatar } from "@/components/common/Avatar";
+import { Badge } from "@/components/common/Badge";
+import { useToast } from "@/components/common/Toast";
+import { useAuth } from "@/features/auth/AuthProvider";
+import { ProfileForm } from "@/features/team/ProfileForm";
+import { updateOwnProfile } from "@/services/profileService";
+import { getDisplayName } from "@/utils/displayName";
 
-export default function Profile() {
+export default function ProfilePage() {
   return (
     <ProtectedPage>
-      <PageHeader title="Profile" description="Edit your profile information." />
+      <ProfileContent />
     </ProtectedPage>
+  );
+}
+
+function ProfileContent() {
+  const { profile, isAdmin, refreshProfile } = useAuth();
+  const toast = useToast();
+  if (!profile) return null;
+
+  return (
+    <div className="max-w-2xl">
+      <PageHeader
+        title="My profile"
+        description="Update how you appear to the team. Changes save straight away, with no approval needed."
+      />
+
+      <div className="mb-8 flex items-center gap-4 border-2 border-line bg-surface p-5">
+        <Avatar name={getDisplayName(profile)} size="lg" />
+        <div className="min-w-0">
+          <p className="truncate text-base font-medium">{getDisplayName(profile)}</p>
+          <p className="truncate text-sm text-muted">{profile.email}</p>
+          <div className="mt-2 flex flex-wrap items-center gap-2">
+            <Badge tone={isAdmin ? "accent" : "outline"}>{isAdmin ? "Admin" : "Member"}</Badge>
+            <span className="text-xs text-muted">Access level is set by the team coordinator.</span>
+          </div>
+        </div>
+      </div>
+
+      <ProfileForm
+        profile={profile}
+        onSave={async (details) => {
+          await updateOwnProfile(profile.id, details);
+          await refreshProfile();
+          toast("Profile saved.");
+        }}
+      />
+    </div>
   );
 }
