@@ -515,3 +515,52 @@ export async function getPendingHandoverRequests(): Promise<HandoverRequest[]> {
   if (error) throw new Error(friendlyMessage(error))
   return (data ?? []) as HandoverRequest[]
 }
+
+/**
+ * Activity record with actor details.
+ */
+export interface ActivityRecord {
+  id: string
+  task_id: string | null
+  actor_id: string | null
+  action: string
+  details: Record<string, unknown> | null
+  created_at: string
+  actor_name: string | null
+}
+
+interface ActivityRaw {
+  id: string
+  task_id: string | null
+  actor_id: string | null
+  action: string
+  details: Record<string, unknown> | null
+  created_at: string
+  actor: { full_name: string | null } | null
+}
+
+/**
+ * Fetch activity history for tasks the user can see.
+ * Admins see all activity; members see activity for their own tasks.
+ */
+export async function listActivity(): Promise<ActivityRecord[]> {
+  const { data, error } = await supabase
+    .from("task_activity")
+    .select(`
+      *,
+      actor:profiles!task_activity_actor_id_fkey(full_name)
+    `)
+    .order("created_at", { ascending: false })
+    .limit(100)
+
+  if (error) throw new Error(friendlyMessage(error))
+  return (data ?? []).map((a: ActivityRaw) => ({
+    id: a.id,
+    task_id: a.task_id,
+    actor_id: a.actor_id,
+    action: a.action,
+    details: a.details,
+    created_at: a.created_at,
+    actor_name: a.actor?.full_name ?? "Unknown",
+  }))
+}
