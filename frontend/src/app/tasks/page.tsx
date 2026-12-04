@@ -1,54 +1,89 @@
 "use client";
 
+export const dynamic = "force-dynamic";
+
+import { useCallback, useEffect, useState } from "react";
 import { ProtectedPage } from "@/components/ProtectedPage";
 import { PageHeader } from "@/components/common/PageHeader";
-import Link from "next/link";
-
-function statusColor(status: string) {
-  switch (status) {
-    case "completed": return "bg-success/10 text-success border-success";
-    case "in_progress": return "bg-info/10 text-info border-info";
-    case "under_review": return "bg-accent/10 text-on-accent border-accent";
-    case "blocked": return "bg-danger/10 text-danger border-danger";
-    default: return "bg-muted/10 text-muted border-line";
-  }
-}
+import { EmptyState } from "@/components/common/EmptyState";
+import { TaskCard } from "@/components/common/TaskCard";
+import { listTasks } from "@/services/taskService";
+import { useAuth } from "@/features/auth/AuthProvider";
+import type { TaskWithDetails } from "@/services/taskService";
 
 export default function Tasks() {
-  const statusClass = statusColor("todo");
+  const { isAdmin } = useAuth();
+  const [tasks, setTasks] = useState<TaskWithDetails[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [filterStatus, setFilterStatus] = useState<string>("all");
+
+  const loadTasks = useCallback(async () => {
+    setLoading(true);
+    setError(null);
+    try {
+      const list = await listTasks();
+      setTasks(list);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Failed to load tasks.");
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    loadTasks();
+  }, [loadTasks]);
+
+  const filtered = tasks.filter((t) => filterStatus === "all" || t.status === filterStatus);
 
   return (
-    <ProtectedPage>
-      <PageHeader title="Tasks" description="All team tasks, with owners and follow-up partners." />
+    <ProtectedPage requireAdmin={!isAdmin}>
+      <PageHeader
+        title="Tasks"
+        description="All team tasks, with owners and follow-up partners."
+      />
+      {error && (
+        <div className="mb-4 p-3 rounded-md bg-destructive/10 text-destructive border border-destructive/20">
+          {error}
+        </div>
+      )}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
-        <h2 className="text-lg font-bold">Tasks</h2>
-        <Link href="/tasks/new" className="btn-primary">New Task</Link>
+        <div className="flex items-center gap-4">
+          <h2 className="text-lg font-bold">Tasks</h2>
+          <div className="flex items-center gap-2">
+            <span className="text-xs text-muted">Status:</span>
+            <select
+              value={filterStatus}
+              onChange={(e) => setFilterStatus(e.target.value)}
+              className="field text-sm"
+            >
+              <option value="all">All statuses</option>
+              <option value="todo">To Do</option>
+              <option value="in_progress">In Progress</option>
+              <option value="under_review">Under Review</option>
+              <option value="completed">Completed</option>
+              <option value="blocked">Blocked</option>
+            </select>
+          </div>
+        </div>
+        <a href="/tasks/new" className="btn-primary">
+          New Task
+        </a>
       </div>
-      <div className="rounded-lg border overflow-hidden">
-        <table className="w-full text-sm">
-          <thead>
-            <tr className="text-left border-line">
-              <th className="pb-3 font-medium text-ink">Title</th>
-              <th className="pb-3 font-medium text-ink">Owner</th>
-              <th className="pb-3 font-medium text-ink">Status</th>
-              <th className="pb-3 font-medium text-ink">Progress</th>
-              <th className="pb-3 font-medium text-ink">Due</th>
-              <th className="pb-3 font-medium text-ink text-right">Actions</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr>
-              <td className="py-3 border-line"><Link href="/tasks/sample" className="text-ink hover:underline">Sample Task</Link></td>
-              <td className="py-3 border-line text-muted-foreground">—</td>
-              <td className={`py-3 border-line`}><span className={`px-2 py-1 rounded text-xs font-medium border ${statusClass}`}>todo</span></td>
-              <td className="py-3 border-line">0%</td>
-              <td className="py-3 border-line">—</td>
-              <td className="py-3 border-line text-right"></td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
-      <p className="mt-4 text-sm text-muted-foreground">No tasks yet. Create your first task to get started.</p>
+      {loading && <p className="text-sm text-muted">Loading tasks&hellip;</p>}
+      {!loading && filtered.length === 0 && !error && (
+        <EmptyState title="No tasks found">
+          No tasks match the current filter. Create your first task to get started.
+        </EmptyState>
+      )}
+      {!loading && filtered.length > 0 && (
+        <div className="space-y-3">
+          {filtered.map((t) => (
+            <TaskCard key={t.id} task={t} showOwner={true} showPartners={true} showActions={true} />
+          ))}
+        </div>
+      )}
     </ProtectedPage>
   );
 }
