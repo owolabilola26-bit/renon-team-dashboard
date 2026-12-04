@@ -269,3 +269,32 @@ export async function getAvailableOwners(): Promise<Profile[]> {
   if (error) throw new Error(friendlyMessage(error))
   return (data ?? []) as Profile[]
 }
+
+/**
+ * Count tasks by status for dashboard statistics.
+ */
+export function countTasksByStatus(tasks: TaskWithDetails[]): Record<TaskStatus, number> {
+  const counts: Record<TaskStatus, number> = {
+    todo: 0,
+    in_progress: 0,
+    under_review: 0,
+    completed: 0,
+    blocked: 0,
+  };
+  tasks.forEach((t) => {
+    counts[t.status] = (counts[t.status] ?? 0) + 1;
+  });
+  return counts;
+}
+
+/**
+ * Count overdue tasks (due date passed, not completed).
+ */
+export function countOverdueTasks(tasks: TaskWithDetails[]): number {
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+  return tasks.filter((t) => {
+    if (!t.due_date || t.status === "completed") return false;
+    return new Date(t.due_date) < today;
+  }).length;
+}
