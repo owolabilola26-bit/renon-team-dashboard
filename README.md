@@ -36,3 +36,18 @@ RENON Team Dashboard — team task and goal tracking with administrator-controll
 - Next.js 14 (App Router), React 18, TypeScript, Tailwind CSS
 - Supabase Auth + PostgreSQL with Row Level Security
 - Vite + React (`renon-dashboard/` — original project, preserved as reference)
+
+## Email notifications (Resend)
+
+In-app notifications are implemented and working. Email notifications via Resend are **not yet configured**.
+
+To enable email reminders (3 days before deadline, 1 day before, on deadline, overdue alerts):
+
+1. Create a Resend account at resend.com
+2. Add `RESEND_API_KEY` to your environment variables
+3. Implement the email sending function in `frontend/src/lib/email.ts` (or similar)
+4. Configure Supabase scheduled functions or a cron job to send deadline reminders
+
+**Free tier:** Resend's free tier allows 3,000 emails/month. Paid plans start at $20/month.
+
+Do not enable email notifications without explicit approval — this introduces external dependencies and potential costs.
