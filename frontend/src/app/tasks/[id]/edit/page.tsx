@@ -1,17 +1,15 @@
 "use client"
 
 import { useEffect, useState } from "react"
+import { useParams } from "next/navigation"
 import { getTask } from "@/services/taskService"
 import type { TaskWithDetails } from "@/services/taskService"
 import { TaskEditForm } from "@/components/tasks/TaskEditForm"
 import { ProtectedPage } from "@/components/ProtectedPage"
 import { FullScreenMessage, LoadingScreen } from "@/components/common/FullScreenMessage"
 
-export default function TaskEditPage({
-  params,
-}: {
-  params: { id: string }
-}) {
+export default function TaskEditPage() {
+  const { id } = useParams<{ id: string }>()
   const [task, setTask] = useState<TaskWithDetails | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
@@ -19,7 +17,7 @@ export default function TaskEditPage({
   useEffect(() => {
     let active = true
 
-    getTask(params.id)
+    getTask(id)
       .then((result) => {
         if (active) setTask(result)
       })
@@ -33,7 +31,7 @@ export default function TaskEditPage({
     return () => {
       active = false
     }
-  }, [params.id])
+  }, [id])
 
   if (loading) return <LoadingScreen />
   if (error) return <FullScreenMessage title="Unable to load task">{error}</FullScreenMessage>

@@ -110,6 +110,11 @@ export async function listFollowUpTasks(): Promise<TaskWithDetails[]> {
  * Fetch a single task by ID with owner and partner details.
  */
 export async function getTask(id: string): Promise<TaskWithDetails | null> {
+  // Avoid sending missing or malformed route params to Postgres UUID columns.
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id)) {
+    return null
+  }
+
   const { data, error } = await supabase
     .from("tasks")
     .select(`

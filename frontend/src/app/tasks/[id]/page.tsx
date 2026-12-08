@@ -1,17 +1,15 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { useParams } from "next/navigation";
 import { ProtectedPage } from "@/components/ProtectedPage";
 import { TaskDetailContent } from "@/components/tasks/TaskDetailContent";
 import { FullScreenMessage, LoadingScreen } from "@/components/common/FullScreenMessage";
 import { getTask } from "@/services/taskService";
 import type { TaskWithDetails } from "@/services/taskService";
 
-export default function TaskDetailPage({
-  params,
-}: {
-  params: { id: string };
-}) {
+export default function TaskDetailPage() {
+  const { id } = useParams<{ id: string }>();
   const [task, setTask] = useState<TaskWithDetails | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -20,14 +18,14 @@ export default function TaskDetailPage({
     setLoading(true);
     setError(null);
     try {
-      const t = await getTask(params.id);
+      const t = await getTask(id);
       setTask(t);
     } catch (e) {
       setError(e instanceof Error ? e.message : "Failed to load task.");
     } finally {
       setLoading(false);
     }
-  }, [params.id]);
+  }, [id]);
 
   useEffect(() => {
     loadTask();
