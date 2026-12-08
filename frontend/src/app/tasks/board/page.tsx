@@ -3,6 +3,7 @@
 export const dynamic = "force-dynamic";
 
 import { useCallback, useContext, useEffect, useMemo, useState } from "react";
+import Link from "next/link";
 import { ProtectedPage } from "@/components/ProtectedPage";
 import { PageHeader } from "@/components/common/PageHeader";
 import { TaskCard } from "@/components/common/TaskCard";
@@ -22,7 +23,7 @@ const STATUS_COLUMNS: { id: TaskStatus; label: string }[] = [
 ];
 
 export default function TaskBoard() {
-  const { isAdmin } = useAuth();
+  const { isAdmin, profile } = useAuth();
   const toastCtx = useContext(ToastContext)
   const toast = useMemo(() => toastCtx ? toastCtx : () => {}, [toastCtx])
   const [tasks, setTasks] = useState<TaskWithDetails[]>([]);
@@ -90,9 +91,9 @@ export default function TaskBoard() {
       <div className="flex items-center justify-between mb-6">
         <h2 className="text-lg font-bold">Task Board</h2>
         {isAdmin && (
-          <a href="/tasks/new" className="btn-primary">
+          <Link href="/tasks/new" className="btn-primary">
             New Task
-          </a>
+          </Link>
         )}
       </div>
       {loading && <p className="text-sm text-muted">Loading tasks…</p>}
@@ -113,21 +114,24 @@ export default function TaskBoard() {
                     {col.id === "completed" ? "No completed tasks yet." : "No tasks."}
                   </p>
                 )}
-                {col.tasks.map((t) => (
-                  <TaskCard
-                    key={t.id}
-                    task={t}
-                    showOwner={true}
-                    showPartners={true}
-                    showActions={false}
-                    draggable={true}
-                    onDragStart={() => handleDragStart(t.id)}
-                    onDragEnd={handleDragEnd}
-                    onDrop={() => handleDrop(col.id, t.id)}
-                    isDragging={draggingId === t.id}
-                    isBusy={busyTaskId === t.id}
-                  />
-                ))}
+                {col.tasks.map((t) => {
+                  const isPartnerButNotOwner = (t.task_followers as { profiles?: { id?: string | null } }[]).some((f) => f.profiles?.id === profile?.id) && t.owner_id !== profile?.id && !isAdmin;
+                  return (
+                    <TaskCard
+                      key={t.id}
+                      task={t}
+                      showOwner={true}
+                      showPartners={true}
+                      showActions={false}
+                      draggable={!isPartnerButNotOwner}
+                      onDragStart={() => handleDragStart(t.id)}
+                      onDragEnd={handleDragEnd}
+                      onDrop={() => handleDrop(col.id, t.id)}
+                      isDragging={draggingId === t.id}
+                      isBusy={busyTaskId === t.id}
+                    />
+                  );
+                })}
               </div>
             </div>
           ))}

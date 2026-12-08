@@ -3,6 +3,7 @@
 export const dynamic = "force-dynamic";
 
 import { useCallback, useEffect, useState } from "react";
+import Link from "next/link";
 import { ProtectedPage } from "@/components/ProtectedPage";
 import { PageHeader } from "@/components/common/PageHeader";
 import { EmptyState } from "@/components/common/EmptyState";
@@ -67,9 +68,9 @@ export default function Tasks() {
             </select>
           </div>
         </div>
-        <a href="/tasks/new" className="btn-primary">
+        <Link href="/tasks/new" className="btn-primary">
           New Task
-        </a>
+        </Link>
       </div>
       {loading && <p className="text-sm text-muted">Loading tasks&hellip;</p>}
       {!loading && filtered.length === 0 && !error && (

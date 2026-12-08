@@ -1,24 +1,41 @@
-import { getTask } from "@/services/taskService"
-import { TaskDetailContent } from "@/components/tasks/TaskDetailContent"
-import { ProtectedPage } from "@/components/ProtectedPage"
+"use client";
 
-export default async function TaskDetailPage({
+import { useCallback, useEffect, useState } from "react";
+import { ProtectedPage } from "@/components/ProtectedPage";
+import { TaskDetailContent } from "@/components/tasks/TaskDetailContent";
+import { FullScreenMessage, LoadingScreen } from "@/components/common/FullScreenMessage";
+import { getTask } from "@/services/taskService";
+import type { TaskWithDetails } from "@/services/taskService";
+
+export default function TaskDetailPage({
   params,
 }: {
-  params: { id: string }
+  params: { id: string };
 }) {
-  const task = await getTask(params.id)
+  const [task, setTask] = useState<TaskWithDetails | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
 
-  if (!task) {
-    return (
-      <ProtectedPage>
-        <div className="max-w-3xl mx-auto py-10">
-          <h1 className="text-2xl font-bold">Task not found</h1>
-          <p className="text-muted">The task you&rsquo;re looking for doesn&rsquo;t exist or you don&rsquo;t have access to it.</p>
-        </div>
-      </ProtectedPage>
-    )
-  }
+  const loadTask = useCallback(async () => {
+    setLoading(true);
+    setError(null);
+    try {
+      const t = await getTask(params.id);
+      setTask(t);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Failed to load task.");
+    } finally {
+      setLoading(false);
+    }
+  }, [params.id]);
 
-  return <ProtectedPage><TaskDetailContent task={task} /></ProtectedPage>
+  useEffect(() => {
+    loadTask();
+  }, [loadTask]);
+
+  if (loading) return <LoadingScreen />;
+  if (error) return <FullScreenMessage title="Task not found">{error}</FullScreenMessage>;
+  if (!task) return <FullScreenMessage title="Task not found">The task you&rsquo;re looking for doesn&rsquo;t exist or you don&rsquo;t have access to it.</FullScreenMessage>;
+
+  return <ProtectedPage><TaskDetailContent task={task} /></ProtectedPage>;
 }

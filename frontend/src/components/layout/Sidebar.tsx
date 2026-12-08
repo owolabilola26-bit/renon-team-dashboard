@@ -5,7 +5,6 @@ import { usePathname } from "next/navigation";
 import { LogOut, X, Bell } from "lucide-react";
 import { useAuth } from "@/features/auth/AuthProvider";
 import { WordMark } from "@/components/common/Logo";
-import { ThemeToggle } from "@/components/common/ThemeToggle";
 import { getDisplayName } from "@/utils/displayName";
 import { adminNav, memberNav, type NavItem } from "./navItems";
 
@@ -61,7 +60,6 @@ export function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
         </Link>
         {isAdmin && <p className="inline-block border-2 border-ink bg-accent px-2 py-0.5 text-xs font-medium text-on-accent">Admin</p>}
         <div className="flex gap-2">
-          <ThemeToggle className="flex-1" />
           <Link href="/notifications" onClick={onNavigate} className="px-3 py-2" aria-label="Notifications">
             <Bell size={18} aria-hidden />
           </Link>

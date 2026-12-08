@@ -2,14 +2,7 @@
 @tailwind components;
 @tailwind utilities;
 
-/* Brand heading font. The file goes in public/fonts (see README there); until it exists the
-   browser quietly falls back to Poppins. */
-@font-face {
-  font-family: 'Pixeloid Sans';
-  src: url('/fonts/PixeloidSans-Bold.woff2') format('woff2'), url('/fonts/PixeloidSans-Bold.ttf') format('truetype');
-  font-weight: 700;
-  font-display: swap;
-}
+/* Pixeloid Sans is optional; headings use the Poppins fallback until its licensed files are added. */
 
 /* ---------- Colour tokens (Renon brand: Neon Yellow #FAEC21, Black #000000, Gamma Blue #10B6DE) ----------
    Values are "R G B" so Tailwind can add transparency. Dark is the brand's home look. */

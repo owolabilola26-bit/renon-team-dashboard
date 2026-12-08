@@ -5,6 +5,7 @@ import { usePathname } from 'next/navigation';
 import { Menu } from 'lucide-react';
 import { SymbolMark } from '@/components/common/Logo';
 import { ToastProvider } from '@/components/common/Toast';
+import { ThemeToggle } from '@/components/common/ThemeToggle';
 import { Sidebar } from './Sidebar';
 
 /**
@@ -52,6 +53,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             {children}
           </div>
         </main>
+
+        <div className="fixed top-4 right-4 z-50">
+          <ThemeToggle className="flex-shrink-0" />
+        </div>
       </div>
     </ToastProvider>
   );

@@ -47,10 +47,41 @@ export default function Goals() {
     loadGoals();
   }, [loadGoals]);
 
+  const [monthError, setMonthError] = useState<string | null>(null);
+
+  function parseMonthInput(input: string): string | null {
+    if (!input || !input.trim()) return null;
+    const trimmed = input.trim();
+    const now = new Date();
+
+    // Try "December 2026" or "Dec 2026"
+    const withYear = new Date(trimmed);
+    if (!isNaN(withYear.getTime())) {
+      return `${withYear.getFullYear()}-${String(withYear.getMonth() + 1).padStart(2, "0")}-01`;
+    }
+
+    // Try "December" alone — use current year
+    const monthOnly = new Date(`${trimmed} ${now.getFullYear()}`);
+    if (!isNaN(monthOnly.getTime())) {
+      return `${monthOnly.getFullYear()}-${String(monthOnly.getMonth() + 1).padStart(2, "0")}-01`;
+    }
+
+    return null;
+  }
+
   async function handleCreateGoal(e: React.FormEvent) {
     e.preventDefault();
+    setError(null);
+    setMonthError(null);
+
+    const parsedMonth = parseMonthInput(newGoal.month);
+    if (!parsedMonth) {
+      setMonthError("Please enter a month like December 2026.");
+      return;
+    }
+
     try {
-      await createGoal(newGoal);
+      await createGoal({ ...newGoal, month: parsedMonth });
       setNewGoal({
         title: "",
         expected_outcome: "",
@@ -120,12 +151,15 @@ export default function Goals() {
                 maxLength={200}
               />
               <TextField
-                label="Month (e.g. January 2027)"
+                label="Month (e.g. December 2026)"
                 value={newGoal.month}
                 onChange={(e) => setNewGoal({ ...newGoal, month: e.target.value })}
                 required
                 maxLength={50}
               />
+              {monthError && (
+                <p className="text-xs text-destructive mt-1">{monthError}</p>
+              )}
               <TextField
                 label="Deadline"
                 type="date"
@@ -188,7 +222,7 @@ export default function Goals() {
               </div>
               <div className="flex items-center justify-between pt-2 border-t border-line">
                 <span className="text-sm text-muted">
-                  Month: {g.month}
+                  {g.month ? new Date(g.month).toLocaleDateString("en-US", { month: "long", year: "numeric" }) : "—"}
                 </span>
                 <div className="flex gap-2">
                   <button

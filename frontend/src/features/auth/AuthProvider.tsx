@@ -55,12 +55,31 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [loadProfile])
 
   const signIn = useCallback(async (email: string, password: string) => {
-    const sb = createClient()
-    const { error } = await sb.auth.signInWithPassword({ email: email.trim(), password })
-    if (!error) return null
-    return error.status === 400 || /invalid login/i.test(error.message)
-      ? 'That email and password do not match. Check both and try again.'
-      : 'We could not sign you in right now. Check your connection and try again.'
+    try {
+      const sb = createClient()
+      const { error } = await sb.auth.signInWithPassword({ email: email.trim(), password })
+      if (!error) return null
+      const status = error.status ?? 0
+
+      // Keep credentials and server response text out of logs and the UI, while
+      // preserving the status/code needed to diagnose non-credential failures.
+      console.warn('Supabase sign-in failed', { status, code: error.code })
+      if (status === 400 || /invalid login/i.test(error.message)) {
+        return 'That email and password do not match. Check both and try again.'
+      }
+      if (status === 429) {
+        return 'Too many sign-in attempts. Wait a few minutes, then try again.'
+      }
+      if (status >= 500) {
+        return `The sign-in service returned error ${status}${error.code ? ` (${error.code})` : ''}. Please try again shortly or contact your team coordinator.`
+      }
+      return `We could not complete sign-in (error ${status || error.code || 'unknown'}). Please try again or contact your team coordinator.`
+    } catch (error) {
+      console.warn('Supabase sign-in request failed before receiving a response', {
+        name: error instanceof Error ? error.name : 'UnknownError',
+      })
+      return 'We could not reach the sign-in service. Check your connection and try again.'
+    }
   }, [])
 
   const signUp = useCallback(async (fullName: string, email: string, password: string) => {

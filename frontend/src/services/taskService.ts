@@ -89,7 +89,6 @@ export async function listFollowUpTasks(): Promise<TaskWithDetails[]> {
         owner:profiles!tasks_owner_id_fkey(full_name, display_name, email, is_admin, is_active)
       )
     `)
-    .eq("is_deleted", false)
     .order("created_at", { ascending: false, foreignTable: "tasks" })
 
   if (error) throw new Error(friendlyMessage(error))
@@ -184,32 +183,36 @@ export async function createTask({
   if (error) throw new Error(friendlyMessage(error))
   
   // Notify owner and partners
-  const session = await supabase.auth.getSession()
-  const actorId = session.data.session?.user.id
-  const actorName = (await supabase.from("profiles").select("full_name").eq("id", actorId).single()).data?.full_name || "Someone"
-  
-  await createNotification({
-    userId: ownerId,
-    taskId: data as string,
-    type: "task_created",
-    title: "New task assigned",
-    message: `${actorName} assigned you to task "${title}".`,
-  })
-  await createNotification({
-    userId: primaryPartnerId,
-    taskId: data as string,
-    type: "task_created",
-    title: "New task assigned",
-    message: `${actorName} assigned you as follow-up partner to task "${title}".`,
-  })
-  if (secondPartnerId) {
+  try {
+    const session = await supabase.auth.getSession()
+    const actorId = session.data.session?.user.id
+    const actorName = (await supabase.from("profiles").select("full_name").eq("id", actorId).single()).data?.full_name || "Someone"
+
     await createNotification({
-      userId: secondPartnerId,
+      userId: ownerId,
       taskId: data as string,
       type: "task_created",
       title: "New task assigned",
-      message: `${actorName} assigned you as second follow-up partner to task "${title}".`,
+      message: `${actorName} assigned you to task "${title}".`,
     })
+    await createNotification({
+      userId: primaryPartnerId,
+      taskId: data as string,
+      type: "task_created",
+      title: "New task assigned",
+      message: `${actorName} assigned you as follow-up partner to task "${title}".`,
+    })
+    if (secondPartnerId) {
+      await createNotification({
+        userId: secondPartnerId,
+        taskId: data as string,
+        type: "task_created",
+        title: "New task assigned",
+        message: `${actorName} assigned you as second follow-up partner to task "${title}".`,
+      })
+    }
+  } catch {
+    // Notification failures shouldn't block task creation
   }
   
   return data as string
@@ -716,6 +719,8 @@ export async function markNotificationsRead(): Promise<void> {
 
 /**
  * Create a notification. Internal use only.
+ * Never throws — notification failures are logged and ignored so they never
+ * block the primary action.
  */
 export async function createNotification({
   userId,
@@ -730,9 +735,15 @@ export async function createNotification({
   title: string
   message: string
 }): Promise<void> {
-  const { error } = await supabase
-    .from("notifications")
-    .insert({ user_id: userId, task_id: taskId ?? null, type, title, message })
+  try {
+    const { error } = await supabase
+      .from("notifications")
+      .insert({ user_id: userId, task_id: taskId ?? null, type, title, message })
 
-  if (error) throw new Error(friendlyMessage(error))
+    if (error) {
+      console.warn("Failed to create notification:", error.message)
+    }
+  } catch (err) {
+    console.warn("Failed to create notification:", err instanceof Error ? err.message : err)
+  }
 }

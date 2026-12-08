@@ -34,7 +34,7 @@ RENON Team Dashboard — team task and goal tracking with administrator-controll
 
 ## Tech stack
 
-- Next.js 14 (App Router), React 18, TypeScript, Tailwind CSS
+- Next.js 16 (App Router), React 18, TypeScript, Tailwind CSS
 - Supabase Auth + PostgreSQL with Row Level Security
 - Cloudflare Workers with the OpenNext adapter
 - Vite + React (`renon-dashboard/` — original project, preserved as reference)

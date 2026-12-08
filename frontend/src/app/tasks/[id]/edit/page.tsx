@@ -1,13 +1,42 @@
+"use client"
+
+import { useEffect, useState } from "react"
 import { getTask } from "@/services/taskService"
+import type { TaskWithDetails } from "@/services/taskService"
 import { TaskEditForm } from "@/components/tasks/TaskEditForm"
 import { ProtectedPage } from "@/components/ProtectedPage"
+import { FullScreenMessage, LoadingScreen } from "@/components/common/FullScreenMessage"
 
-export default async function TaskEditPage({
+export default function TaskEditPage({
   params,
 }: {
   params: { id: string }
 }) {
-  const task = await getTask(params.id)
+  const [task, setTask] = useState<TaskWithDetails | null>(null)
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState<string | null>(null)
+
+  useEffect(() => {
+    let active = true
+
+    getTask(params.id)
+      .then((result) => {
+        if (active) setTask(result)
+      })
+      .catch((err: unknown) => {
+        if (active) setError(err instanceof Error ? err.message : "Failed to load task.")
+      })
+      .finally(() => {
+        if (active) setLoading(false)
+      })
+
+    return () => {
+      active = false
+    }
+  }, [params.id])
+
+  if (loading) return <LoadingScreen />
+  if (error) return <FullScreenMessage title="Unable to load task">{error}</FullScreenMessage>
 
   if (!task) {
     return (

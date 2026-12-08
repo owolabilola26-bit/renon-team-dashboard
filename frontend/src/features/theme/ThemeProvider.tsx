@@ -9,8 +9,10 @@ const ThemeContext = createContext<ThemeContextValue | null>(null)
 const STORAGE_KEY = 'renon-theme'
 
 function readInitialTheme(): Theme {
-  if (typeof document === 'undefined') return 'light'
-  return document.documentElement.classList.contains('dark') ? 'dark' : 'light'
+  if (typeof document === 'undefined') return 'dark'
+  const saved = localStorage.getItem(STORAGE_KEY)
+  if (saved === 'light' || saved === 'dark') return saved
+  return 'dark'
 }
 
 export function ThemeProvider({ children }: { children: ReactNode }) {
