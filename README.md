@@ -1,4 +1,5 @@
 # renon-team-dashboard
+Building an accountability task tracking system for my team
 
 RENON Team Dashboard — team task and goal tracking with administrator-controlled account approval.
 
@@ -19,7 +20,7 @@ RENON Team Dashboard — team task and goal tracking with administrator-controll
 
 **Authentication → URL Configuration**
 
-- Site URL: your production Cloudflare Pages address
+- Site URL: `https://renon.lolaowolabi.com.ng`
 - Redirect URLs: production application URL and `http://localhost:3000` (local development)
 
 > Supabase's default email sender has a low sending limit. Configure custom SMTP before relying on registration emails in production.
@@ -35,6 +36,7 @@ RENON Team Dashboard — team task and goal tracking with administrator-controll
 
 - Next.js 14 (App Router), React 18, TypeScript, Tailwind CSS
 - Supabase Auth + PostgreSQL with Row Level Security
+- Cloudflare Workers with the OpenNext adapter
 - Vite + React (`renon-dashboard/` — original project, preserved as reference)
 
 ## Email notifications (Resend)
