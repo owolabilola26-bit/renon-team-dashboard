@@ -62,3 +62,47 @@
 @media (prefers-reduced-motion: reduce) {
   * { transition: none !important; animation: none !important; }
 }
+
+.sidebar-brand { display: inline-flex; align-items: center; }
+.sidebar-drawer { animation: sidebar-enter 180ms ease-out both; }
+.sidebar-drawer-backdrop { animation: sidebar-backdrop-enter 180ms ease-out both; }
+
+@keyframes sidebar-enter {
+  from { transform: translateX(-100%); }
+  to { transform: translateX(0); }
+}
+
+@keyframes sidebar-backdrop-enter {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@media (min-width: 1024px) {
+  .app-sidebar,
+  .app-main { transition: width 180ms ease, padding-left 180ms ease; }
+
+  :root[data-sidebar-collapsed="true"] .app-sidebar { width: 4.5rem !important; }
+  :root[data-sidebar-collapsed="true"] .app-main { padding-left: 4.5rem !important; }
+  :root[data-sidebar-collapsed="true"] .sidebar-header {
+    flex-wrap: wrap;
+    justify-content: center;
+    padding-right: .5rem;
+    padding-left: .5rem;
+  }
+  :root[data-sidebar-collapsed="true"] .sidebar-brand { flex-basis: 100%; justify-content: center; }
+  :root[data-sidebar-collapsed="true"] .sidebar-wordmark,
+  :root[data-sidebar-collapsed="true"] .sidebar-label,
+  :root[data-sidebar-collapsed="true"] .sidebar-profile-details { display: none !important; }
+  :root[data-sidebar-collapsed="true"] .sidebar-symbol { display: inline-block !important; }
+  :root[data-sidebar-collapsed="true"] .sidebar-collapse-toggle { margin: .25rem auto 0; }
+  :root[data-sidebar-collapsed="true"] .sidebar-navigation { padding-right: .5rem; padding-left: .5rem; }
+  :root[data-sidebar-collapsed="true"] .sidebar-nav-link {
+    justify-content: center;
+    padding-right: .5rem;
+    padding-left: .5rem;
+  }
+  :root[data-sidebar-collapsed="true"] .sidebar-footer { padding-right: .5rem; padding-left: .5rem; }
+  :root[data-sidebar-collapsed="true"] .sidebar-utilities { flex-direction: column; }
+  :root[data-sidebar-collapsed="true"] .sidebar-utilities > a,
+  :root[data-sidebar-collapsed="true"] .sidebar-utilities > button { width: 100%; }
+}

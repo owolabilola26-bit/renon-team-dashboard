@@ -15,9 +15,20 @@ import { Sidebar } from './Sidebar';
  */
 export function AppShell({ children }: { children: React.ReactNode }) {
   const [open, setOpen] = useState(false);
+  const [collapsed, setCollapsed] = useState(false);
   const pathname = usePathname();
 
   useEffect(() => { setOpen(false); }, [pathname]);
+  useEffect(() => {
+    setCollapsed(document.documentElement.dataset.sidebarCollapsed === 'true');
+  }, []);
+
+  const toggleCollapsed = () => {
+    const next = !collapsed;
+    setCollapsed(next);
+    document.documentElement.dataset.sidebarCollapsed = String(next);
+    try { window.localStorage.setItem('renon-sidebar-collapsed', String(next)); } catch { /* storage may be unavailable */ }
+  };
   useEffect(() => {
     if (!open) return;
     const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setOpen(false); };
@@ -27,9 +38,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
   return (
     <ToastProvider>
-      <div className="min-h-screen lg:flex">
-        <aside className="hidden w-64 shrink-0 border-r-2 border-line bg-surface lg:fixed lg:inset-y-0 lg:block">
-          <Sidebar />
+      <div className="min-h-dvh lg:flex">
+        <aside className="app-sidebar hidden w-64 shrink-0 border-r-2 border-line bg-surface lg:fixed lg:inset-y-0 lg:block">
+          <Sidebar collapsed={collapsed} onToggleCollapse={toggleCollapsed} />
         </aside>
 
         <div className="flex items-center justify-between border-b-2 border-line bg-surface px-4 py-3 lg:hidden">
@@ -41,14 +52,14 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
         {open && (
           <div className="fixed inset-0 z-40 lg:hidden">
-            <button type="button" className="absolute inset-0 bg-black/70" onClick={() => setOpen(false)} aria-label="Close menu" />
-            <aside className="absolute inset-y-0 left-0 w-72 max-w-[85vw] border-r-2 border-line bg-surface">
+            <button type="button" className="sidebar-drawer-backdrop absolute inset-0 bg-black/70" onClick={() => setOpen(false)} aria-label="Close menu" />
+            <aside className="sidebar-drawer absolute inset-y-0 left-0 h-dvh w-72 max-w-[85vw] border-r-2 border-line bg-surface">
               <Sidebar onNavigate={() => setOpen(false)} />
             </aside>
           </div>
         )}
 
-        <main className="min-w-0 flex-1 lg:pl-64">
+        <main className="app-main min-w-0 flex-1 lg:pl-64">
           <div className="mx-auto max-w-6xl px-4 py-8 sm:px-8 sm:py-10">
             {children}
           </div>

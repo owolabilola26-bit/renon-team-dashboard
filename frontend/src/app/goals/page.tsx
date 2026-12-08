@@ -126,8 +126,7 @@ export default function Goals() {
           {error}
         </div>
       )}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
-        <h2 className="text-lg font-bold">Monthly Goals</h2>
+      <div className="mb-6 flex flex-col justify-end gap-4 sm:flex-row sm:items-center">
         {isAdmin && (
           <button
             type="button"
@@ -225,22 +224,23 @@ export default function Goals() {
                   {g.month ? new Date(g.month).toLocaleDateString("en-US", { month: "long", year: "numeric" }) : "—"}
                 </span>
                 <div className="flex gap-2">
-                  <button
-                    type="button"
-                    onClick={() => handleToggleGoal(g.id, g.status)}
-                    className="btn-secondary px-3 py-1 text-sm"
-                    disabled={!isAdmin}
-                  >
-                    {g.status === "active" ? "Mark Complete" : "Mark Active"}
-                  </button>
                   {isAdmin && (
-                    <button
-                      type="button"
-                      onClick={() => handleDeleteGoal(g.id)}
-                      className="btn-secondary px-3 py-1 text-sm text-danger hover:bg-danger/10"
-                    >
-                      Delete
-                    </button>
+                    <>
+                      <button
+                        type="button"
+                        onClick={() => handleToggleGoal(g.id, g.status)}
+                        className="btn-secondary px-3 py-1 text-sm"
+                      >
+                        {g.status === "active" ? "Mark Complete" : "Mark Active"}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleDeleteGoal(g.id)}
+                        className="btn-secondary px-3 py-1 text-sm text-danger hover:bg-danger/10"
+                      >
+                        Delete
+                      </button>
+                    </>
                   )}
                 </div>
               </div>

@@ -367,6 +367,13 @@ export interface MonthlyGoalInput {
   status: 'active' | 'completed' | 'archived'
 }
 
+export interface GoalProgress {
+  goal_id: string
+  total_tasks: number
+  completed_tasks: number
+  percent: number
+}
+
 /**
  * Fetch all monthly goals (all active members can view).
  */
@@ -378,6 +385,13 @@ export async function listGoals(): Promise<MonthlyGoal[]> {
 
   if (error) throw new Error(friendlyMessage(error))
   return (data ?? []) as MonthlyGoal[]
+}
+
+/** Read aggregate task progress for each goal through the existing RPC. */
+export async function getGoalProgress(): Promise<GoalProgress[]> {
+  const { data, error } = await supabase.rpc("get_goal_progress")
+  if (error) throw new Error(friendlyMessage(error))
+  return (data ?? []) as GoalProgress[]
 }
 
 /**

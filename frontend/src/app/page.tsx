@@ -1,26 +1,124 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import Link from "next/link";
 import { ProtectedPage } from "@/components/ProtectedPage";
 import { PageHeader } from "@/components/common/PageHeader";
 import { EmptyState } from "@/components/common/EmptyState";
 import { useAuth } from "@/features/auth/AuthProvider";
-import { listTasks, listMyTasks, listFollowUpTasks, countTasksByStatus, countOverdueTasks } from "@/services/taskService";
+import {
+  countOverdueTasks,
+  countTasksByStatus,
+  getGoalProgress,
+  listFollowUpTasks,
+  listGoals,
+  listMyTasks,
+  listTasks,
+  type GoalProgress,
+  type TaskWithDetails,
+} from "@/services/taskService";
 import { listProfiles, setProfileActive } from "@/services/profileService";
 import { getDisplayName } from "@/utils/displayName";
 import { formatDate } from "@/utils/text";
-import { statusColor, statusLabel } from "@/components/common/TaskBadges";
-import type { TaskWithDetails } from "@/services/taskService";
-import type { Profile } from "@/types/database";
-import Link from "next/link";
+import { statusColor, statusLabel, priorityColor, priorityLabel } from "@/components/common/TaskBadges";
+import type { MonthlyGoal, Profile, TaskStatus } from "@/types/database";
 
-function StatCard({ title, value, change }: { title: string; value: number; change?: string }) {
+interface StatCardData {
+  title: string;
+  value: number;
+  status?: TaskStatus | "overdue";
+  change?: string;
+}
+
+function StatCard({ title, value, href, change, span }: StatCardData & { href: string; span: number }) {
+  const spanClass = span === 3 ? "lg:col-span-3" : "lg:col-span-4";
   return (
-    <div className="rounded-lg border p-4">
-      <h3 className="text-sm font-medium text-muted-foreground">{title}</h3>
+    <Link
+      href={href}
+      className={`group col-span-1 block rounded-sm border-2 border-line bg-surface p-4 transition-colors hover:border-ink hover:bg-raised focus-visible:outline-offset-4 sm:col-span-1 ${spanClass}`}
+    >
+      <h3 className="text-sm font-medium text-muted group-hover:text-ink">{title}</h3>
       <div className="text-2xl font-bold">{value}</div>
-      {change && <p className="text-xs text-success">{change}</p>}
-    </div>
+      {change && <p className="text-xs text-danger">{change}</p>}
+    </Link>
+  );
+}
+
+function currentMonthKey() {
+  const parts = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Africa/Lagos",
+    year: "numeric",
+    month: "2-digit",
+  }).formatToParts(new Date());
+  const year = parts.find((part) => part.type === "year")?.value;
+  const month = parts.find((part) => part.type === "month")?.value;
+  return `${year}-${month}`;
+}
+
+function TaskSummaryLink({ task }: { task: TaskWithDetails }) {
+  return (
+    <Link
+      href={`/tasks/${task.id}`}
+      className="block rounded-sm border-2 border-line bg-surface p-4 transition-colors hover:border-ink hover:bg-raised focus-visible:outline-offset-4"
+    >
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div className="min-w-0 flex-1">
+          <h3 className="truncate font-semibold text-ink">{task.title}</h3>
+          <p className="mt-1 text-sm text-muted">Due: {task.due_date ? formatDate(task.due_date) : "No deadline"}</p>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          <span className={`border px-2 py-0.5 text-xs font-medium ${statusColor(task.status)}`}>{statusLabel(task.status)}</span>
+          <span className={`border px-2 py-0.5 text-xs font-medium ${priorityColor(task.priority)}`}>{priorityLabel(task.priority)}</span>
+        </div>
+      </div>
+      <div className="mt-3 flex items-center gap-3">
+        <div
+          className="h-2 flex-1 overflow-hidden rounded-full bg-line"
+          role="progressbar"
+          aria-label={`${task.title} progress`}
+          aria-valuemin={0}
+          aria-valuemax={100}
+          aria-valuenow={task.progress_percent}
+        >
+          <div className="h-full bg-info" style={{ width: `${Math.max(0, Math.min(100, task.progress_percent))}%` }} />
+        </div>
+        <span className="text-xs text-muted">{task.progress_percent}%</span>
+      </div>
+    </Link>
+  );
+}
+
+function GoalSummaryLink({ goal, progress }: { goal: MonthlyGoal; progress?: GoalProgress }) {
+  const percent = Math.max(0, Math.min(100, progress?.percent ?? 0));
+  return (
+    <Link
+      href="/goals"
+      className="block rounded-sm border-2 border-line bg-surface p-4 transition-colors hover:border-ink hover:bg-raised focus-visible:outline-offset-4"
+      aria-label={`${goal.title}, view monthly goals`}
+    >
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div className="min-w-0 flex-1">
+          <h3 className="font-semibold text-ink">{goal.title}</h3>
+          <p className="mt-1 text-sm text-muted">{goal.expected_outcome}</p>
+        </div>
+        <span className="border border-info bg-info/10 px-2 py-0.5 text-xs font-medium text-info">Active</span>
+      </div>
+      <div className="mt-3 flex items-center justify-between gap-3 text-xs text-muted">
+        <span>Deadline: {goal.deadline ? formatDate(goal.deadline) : "No deadline"}</span>
+        <span>{progress?.completed_tasks ?? 0} of {progress?.total_tasks ?? 0} tasks completed</span>
+      </div>
+      <div
+        className="mt-2 h-2 overflow-hidden rounded-full bg-line"
+        role="progressbar"
+        aria-label={`${goal.title} progress`}
+        aria-valuemin={0}
+        aria-valuemax={100}
+        aria-valuenow={percent}
+      >
+        <div className="h-full bg-accent" style={{ width: `${percent}%` }} />
+      </div>
+      <p className="mt-1 text-right text-xs font-medium text-muted">{percent}% complete</p>
+    </Link>
   );
 }
 
@@ -35,38 +133,53 @@ export default function Dashboard() {
 function DashboardContent() {
   const { profile, isAdmin } = useAuth();
   const [tasks, setTasks] = useState<TaskWithDetails[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  const [myTasks, setMyTasks] = useState<TaskWithDetails[]>([]);
+  const [followUpTasks, setFollowUpTasks] = useState<TaskWithDetails[]>([]);
+  const [loadingTasks, setLoadingTasks] = useState(true);
+  const [taskError, setTaskError] = useState<string | null>(null);
+  const [taskLoadFailed, setTaskLoadFailed] = useState(false);
+  const [goals, setGoals] = useState<MonthlyGoal[]>([]);
+  const [goalProgress, setGoalProgress] = useState<GoalProgress[]>([]);
+  const [loadingGoals, setLoadingGoals] = useState(true);
+  const [goalError, setGoalError] = useState<string | null>(null);
   const [pending, setPending] = useState<Profile[]>([]);
   const [pendingLoading, setPendingLoading] = useState(true);
   const [busyPendingIds, setBusyPendingIds] = useState<Set<string>>(new Set());
 
   const loadTasks = useCallback(async () => {
-    setLoading(true);
-    setError(null);
+    setLoadingTasks(true);
+    setTaskError(null);
+    setTaskLoadFailed(false);
     try {
-      if (isAdmin) {
-        const list = await listTasks();
-        setTasks(list);
-      } else {
-        const [myTasks, followUpTasks] = await Promise.all([
-          listMyTasks(),
-          listFollowUpTasks(),
-        ]);
-        const all = [...myTasks, ...followUpTasks];
-        const seen = new Set<string>();
-        setTasks(all.filter((t) => {
-          if (seen.has(t.id)) return false;
-          seen.add(t.id);
-          return true;
-        }));
-      }
+      const [all, owned, followUp] = await Promise.all([
+        isAdmin ? listTasks() : Promise.resolve(null),
+        listMyTasks(),
+        listFollowUpTasks(),
+      ]);
+      setTasks(all ?? owned);
+      setMyTasks(owned);
+      setFollowUpTasks(followUp);
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Failed to load tasks.");
+      setTaskLoadFailed(true);
+      setTaskError(e instanceof Error ? e.message : "Failed to load dashboard tasks.");
     } finally {
-      setLoading(false);
+      setLoadingTasks(false);
     }
   }, [isAdmin]);
+
+  const loadGoals = useCallback(async () => {
+    setLoadingGoals(true);
+    setGoalError(null);
+    try {
+      const [goalList, progressList] = await Promise.all([listGoals(), getGoalProgress()]);
+      setGoals(goalList);
+      setGoalProgress(progressList);
+    } catch (e) {
+      setGoalError(e instanceof Error ? e.message : "Failed to load monthly goals.");
+    } finally {
+      setLoadingGoals(false);
+    }
+  }, []);
 
   const loadPending = useCallback(async () => {
     setPendingLoading(true);
@@ -74,27 +187,22 @@ function DashboardContent() {
       const list = await listProfiles();
       setPending(list.filter((p) => !p.is_active && !p.approved_at));
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Failed to load pending members.");
+      setTaskError(e instanceof Error ? e.message : "Failed to load pending members.");
     } finally {
       setPendingLoading(false);
     }
   }, []);
 
   async function approvePending(id: string) {
-    setBusyPendingIds((prev) => {
-      const next = new Set(prev);
-      next.add(id);
-      return next;
-    });
+    setBusyPendingIds((previous) => new Set(previous).add(id));
     try {
-      const updated = await setProfileActive(id, true);
-      setPending((prev) => prev.filter((p) => p.id !== id));
-      setTasks((current) => current.map((t) => (t.id === id ? { ...t, ...updated } : t)));
+      await setProfileActive(id, true);
+      setPending((previous) => previous.filter((p) => p.id !== id));
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Failed to approve member.");
+      setTaskError(e instanceof Error ? e.message : "Failed to approve member.");
     } finally {
-      setBusyPendingIds((prev) => {
-        const next = new Set(prev);
+      setBusyPendingIds((previous) => {
+        const next = new Set(previous);
         next.delete(id);
         return next;
       });
@@ -102,14 +210,27 @@ function DashboardContent() {
   }
 
   useEffect(() => {
-    loadTasks();
-    if (isAdmin) loadPending();
-  }, [loadTasks, loadPending, isAdmin]);
+    void loadTasks();
+    void loadGoals();
+    if (isAdmin) void loadPending();
+  }, [loadTasks, loadGoals, loadPending, isAdmin]);
 
   const stats = countTasksByStatus(tasks);
   const overdue = countOverdueTasks(tasks);
+  const progressByGoal = useMemo(() => new Map(goalProgress.map((entry) => [entry.goal_id, entry])), [goalProgress]);
+  const activeGoals = goals.filter((goal) => goal.status === "active" && goal.month.slice(0, 7) === currentMonthKey());
+  const statCards: StatCardData[] = [
+    { title: isAdmin ? "Total Tasks" : "My Tasks", value: tasks.length },
+    { title: "To Do", value: stats.todo, status: "todo" },
+    { title: "In Progress", value: stats.in_progress, status: "in_progress" },
+    { title: "Under Review", value: stats.under_review, status: "under_review" },
+    { title: "Completed", value: stats.completed, status: "completed" },
+    { title: "Blocked", value: stats.blocked, status: "blocked" },
+    { title: "Overdue", value: overdue, status: "overdue", change: overdue > 0 ? "Needs attention" : undefined },
+  ];
 
   if (!profile) return null;
+  const tasksHref = isAdmin ? "/tasks" : "/my-tasks";
 
   return (
     <>
@@ -118,43 +239,55 @@ function DashboardContent() {
         description="Your team's task and goal overview."
       />
 
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
-        <StatCard title="Total Tasks" value={tasks.length} />
-        <StatCard title="To Do" value={stats.todo} />
-        <StatCard title="In Progress" value={stats.in_progress} />
-        <StatCard title="Completed" value={stats.completed} />
-        <StatCard title="Under Review" value={stats.under_review} />
-        <StatCard title="Blocked" value={stats.blocked} />
-        <StatCard title="Overdue" value={overdue} change={overdue > 0 ? "⚠️ needs attention" : undefined} />
+      {taskError && <p role="alert" className="mb-4 border-2 border-danger bg-danger/10 p-3 text-sm text-danger">{taskError}</p>}
+      <div className="mb-6 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-12">
+        {statCards.map((card, index) => (
+          <StatCard
+            key={card.title}
+            {...card}
+            span={index < 4 ? 3 : 4}
+            href={card.status ? `${tasksHref}?status=${card.status}` : tasksHref}
+          />
+        ))}
       </div>
 
-      {isAdmin && (
-        <section className="mb-6 rounded-lg border p-4">
-          <div className="flex items-center justify-between">
-            <div>
-              <h2 className="text-lg font-semibold">Waiting for Approval</h2>
-            </div>
+      <section className="mb-8" aria-labelledby="dashboard-goals-heading">
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+          <h2 id="dashboard-goals-heading" className="text-xl font-semibold">Monthly Goals</h2>
+          <Link href="/goals" className="text-sm font-medium text-info underline-offset-4 hover:underline focus-visible:underline">View all goals →</Link>
+        </div>
+        {loadingGoals ? <p className="text-sm text-muted">Loading this month&apos;s goals…</p> : null}
+        {goalError && <p role="alert" className="text-sm text-danger">{goalError}</p>}
+        {!loadingGoals && !goalError && activeGoals.length === 0 && (
+          <EmptyState title="No active goals this month">
+            The team has no active goals for this month yet. Visit Monthly Goals to review previous goals.
+          </EmptyState>
+        )}
+        {!loadingGoals && activeGoals.length > 0 && (
+          <div className="grid gap-3 md:grid-cols-2">
+            {activeGoals.map((goal) => <GoalSummaryLink key={goal.id} goal={goal} progress={progressByGoal.get(goal.id)} />)}
           </div>
+        )}
+      </section>
+
+      {isAdmin && (
+        <section className="mb-8 rounded-sm border-2 border-line bg-surface p-4" aria-labelledby="pending-heading">
+          <h2 id="pending-heading" className="text-lg font-semibold">Waiting for Approval</h2>
           {pendingLoading ? (
-            <p className="text-sm text-muted">Loading pending accounts…</p>
+            <p className="mt-3 text-sm text-muted">Loading pending accounts…</p>
           ) : pending.length === 0 ? (
-            <p className="mt-4 text-sm text-muted">No one is waiting for approval.</p>
+            <p className="mt-3 text-sm text-muted">No one is waiting for approval.</p>
           ) : (
             <div className="mt-4 space-y-3">
-              {pending.map((p) => (
-                <div key={p.id} className="flex flex-wrap items-center gap-4 border-2 border-line rounded-lg p-4">
-                  <div className="flex-1">
-                    <p className="truncate text-sm font-medium">{p.full_name}</p>
-                    <p className="truncate text-xs text-muted">{p.email}</p>
-                    <p className="text-xs text-muted">Signed up {formatDate(p.created_at)}</p>
+              {pending.map((member) => (
+                <div key={member.id} className="flex flex-wrap items-center gap-4 border-2 border-line p-4">
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate text-sm font-medium">{member.full_name}</p>
+                    <p className="truncate text-xs text-muted">{member.email}</p>
+                    <p className="text-xs text-muted">Signed up {formatDate(member.created_at)}</p>
                   </div>
-                  <button
-                    type="button"
-                    className="btn-primary"
-                    disabled={busyPendingIds.has(p.id)}
-                    onClick={() => void approvePending(p.id)}
-                  >
-                    {busyPendingIds.has(p.id) ? "Approving…" : "Approve"}
+                  <button type="button" className="btn-primary" disabled={busyPendingIds.has(member.id)} onClick={() => void approvePending(member.id)}>
+                    {busyPendingIds.has(member.id) ? "Approving…" : "Approve"}
                   </button>
                 </div>
               ))}
@@ -163,36 +296,65 @@ function DashboardContent() {
         </section>
       )}
 
-      {tasks.length > 0 && (
-        <section className="mb-6">
-          <h2 className="text-lg font-semibold mb-4">Recent Tasks</h2>
-          <div className="space-y-3">
-            {tasks
-              .slice(0, 5)
-              .map((t) => (
-                <div key={t.id} className="flex items-center gap-4 border-2 border-line rounded-lg p-4">
-                  <span className={`px-2 py-0.5 rounded text-xs font-medium border ${statusColor(t.status)}`}>
-                    {statusLabel(t.status)}
-                  </span>
-                  <div className="flex-1">
-                    <h4 className="text-sm font-bold text-ink">{t.title}</h4>
-                    <p className="text-xs text-muted">{t.expected_deliverable}</p>
-                  </div>
-                  <span className="text-sm text-muted">{t.due_date ?? "No due date"}</span>
-                </div>
-              ))}
-          </div>
-          <Link href="/tasks" className="text-sm text-primary hover:underline">
-            View all tasks →
-          </Link>
-        </section>
-      )}
+      <TaskSection
+        title="My Tasks"
+        tasks={myTasks}
+        loading={loadingTasks}
+        hasError={taskLoadFailed}
+        emptyTitle="No tasks assigned to you"
+        emptyText="You do not own any tasks yet. Ask the team coordinator to assign one to you."
+        href="/my-tasks"
+        linkLabel="View all my tasks"
+      />
 
-      {tasks.length === 0 && !loading && !error && (
-        <EmptyState title="No tasks yet">
-          No tasks have been created. Ask the team coordinator to assign your first task.
-        </EmptyState>
+      {!isAdmin && (
+        <TaskSection
+          title="Follow-up Tasks"
+          tasks={followUpTasks}
+          loading={loadingTasks}
+          hasError={taskLoadFailed}
+          emptyTitle="No follow-up tasks"
+          emptyText="You are not a follow-up partner on any tasks yet."
+          href="/follow-up"
+          linkLabel="View all follow-up tasks"
+        />
       )}
     </>
+  );
+}
+
+function TaskSection({
+  title,
+  tasks,
+  loading,
+  hasError,
+  emptyTitle,
+  emptyText,
+  href,
+  linkLabel,
+}: {
+  title: string;
+  tasks: TaskWithDetails[];
+  loading: boolean;
+  hasError: boolean;
+  emptyTitle: string;
+  emptyText: string;
+  href: string;
+  linkLabel: string;
+}) {
+  return (
+    <section className="mb-8" aria-label={title}>
+      <div className="mb-4 flex items-center justify-between gap-3">
+        <h2 className="text-xl font-semibold">{title}</h2>
+        <Link href={href} className="text-sm font-medium text-info underline-offset-4 hover:underline focus-visible:underline">{linkLabel} →</Link>
+      </div>
+      {loading ? <p className="text-sm text-muted">Loading tasks…</p> : null}
+      {!loading && !hasError && tasks.length === 0 && <EmptyState title={emptyTitle}>{emptyText}</EmptyState>}
+      {!loading && tasks.length > 0 && (
+        <div className="space-y-3">
+          {tasks.slice(0, 5).map((task) => <TaskSummaryLink key={task.id} task={task} />)}
+        </div>
+      )}
+    </section>
   );
 }

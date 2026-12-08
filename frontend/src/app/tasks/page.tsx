@@ -11,13 +11,14 @@ import { TaskCard } from "@/components/common/TaskCard";
 import { listTasks } from "@/services/taskService";
 import { useAuth } from "@/features/auth/AuthProvider";
 import type { TaskWithDetails } from "@/services/taskService";
+import { filterTasks, parseTaskFilter, taskFilterOptions, type TaskFilter } from "@/utils/taskFilters";
 
 export default function Tasks() {
   const { isAdmin } = useAuth();
   const [tasks, setTasks] = useState<TaskWithDetails[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [filterStatus, setFilterStatus] = useState<string>("all");
+  const [filterStatus, setFilterStatus] = useState<TaskFilter>("all");
 
   const loadTasks = useCallback(async () => {
     setLoading(true);
@@ -36,7 +37,11 @@ export default function Tasks() {
     loadTasks();
   }, [loadTasks]);
 
-  const filtered = tasks.filter((t) => filterStatus === "all" || t.status === filterStatus);
+  useEffect(() => {
+    setFilterStatus(parseTaskFilter(new URLSearchParams(window.location.search).get("status")));
+  }, []);
+
+  const filtered = filterTasks(tasks, filterStatus);
 
   return (
     <ProtectedPage requireAdmin={!isAdmin}>
@@ -56,15 +61,10 @@ export default function Tasks() {
             <span className="text-xs text-muted">Status:</span>
             <select
               value={filterStatus}
-              onChange={(e) => setFilterStatus(e.target.value)}
+              onChange={(e) => setFilterStatus(parseTaskFilter(e.target.value))}
               className="field text-sm"
             >
-              <option value="all">All statuses</option>
-              <option value="todo">To Do</option>
-              <option value="in_progress">In Progress</option>
-              <option value="under_review">Under Review</option>
-              <option value="completed">Completed</option>
-              <option value="blocked">Blocked</option>
+              {taskFilterOptions.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
             </select>
           </div>
         </div>
