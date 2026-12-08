@@ -80,15 +80,24 @@ export async function listMyTasks(): Promise<TaskWithDetails[]> {
  * Fetch tasks where the current user is a Follow-up Partner (slot 1 or 2).
  */
 export async function listFollowUpTasks(): Promise<TaskWithDetails[]> {
+  const { data: { session } } = await supabase.auth.getSession()
+  const userId = session?.user.id
+  if (!userId) return []
+
   const { data, error } = await supabase
     .from("task_followers")
     .select(`
       *,
       tasks(
         *,
-        owner:profiles!tasks_owner_id_fkey(full_name, display_name, email, is_admin, is_active)
+        owner:profiles!tasks_owner_id_fkey(full_name, display_name, email, is_admin, is_active),
+        task_followers(
+          *,
+          profiles:task_followers_user_id_fkey(full_name, display_name, email, is_admin, is_active)
+        )
       )
     `)
+    .eq("user_id", userId)
     .order("created_at", { ascending: false, foreignTable: "tasks" })
 
   if (error) throw new Error(friendlyMessage(error))
