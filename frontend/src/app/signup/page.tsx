@@ -5,7 +5,6 @@ import Link from "next/link";
 import { WordMark } from "@/components/common/Logo";
 import { ThemeToggle } from "@/components/common/ThemeToggle";
 import { signup, type SignupResult } from "@/services/signupService";
-import { isSupabaseConfigured } from "@/lib/supabase";
 import { Eye, EyeOff } from "lucide-react";
 
 export default function Signup() {
@@ -62,7 +61,7 @@ export default function Signup() {
           <WordMark className="h-10 mx-auto" />
           <h1 className="text-2xl font-bold text-center">Account created</h1>
           <p className="text-sm text-muted text-center">
-            Check your email to confirm your address. After that, the team coordinator will approve your account.
+            Your account is pending approval by the team coordinator.
           </p>
           <Link href="/login" className="btn-primary w-full">
             Go to Sign In
@@ -86,12 +85,6 @@ export default function Signup() {
         <div className="w-full max-w-sm border-2 border-ink bg-surface p-6 shadow-pixel sm:p-8">
           <h1 className="mb-1 text-xl">Create account</h1>
           <p className="mb-6 text-sm text-muted">Join your team. Your account will be inactive until the coordinator approves it.</p>
-
-          {!isSupabaseConfigured && (
-            <p role="alert" className="mb-4 border-2 border-danger p-3 text-sm text-danger">
-              The site is not connected to Supabase yet. Add NEXT_PUBLIC_SUPABASE_URL and NEXT_PUBLIC_SUPABASE_ANON_KEY.
-            </p>
-          )}
 
           <form onSubmit={onSubmit} className="space-y-4" noValidate={false}>
             <div>
@@ -169,7 +162,7 @@ export default function Signup() {
 
             {error && <p role="alert" className="border-2 border-danger p-3 text-sm text-danger">{error}</p>}
 
-            <button type="submit" disabled={busy || !isSupabaseConfigured} className="btn-primary w-full">
+            <button type="submit" disabled={busy} className="btn-primary w-full">
               {busy ? "Creating account…" : "Create account"}
             </button>
           </form>

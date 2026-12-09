@@ -1,4 +1,4 @@
-/** Shapes of database rows, matching supabase/migrations. Keep in step with any new migration. */
+/** Shapes of rows stored in the Cloudflare D1 schema. Keep aligned with src/lib/db/schema.ts. */
 
 export type TaskStatus = 'todo' | 'in_progress' | 'under_review' | 'completed' | 'blocked'
 export type TaskPriority = 'low' | 'medium' | 'high' | 'urgent'

@@ -1,4 +1,4 @@
-/** Turns a Supabase error into a sentence a non-technical person can act on. */
+/** Turns a server error into a sentence a non-technical person can act on. */
 export function friendlyMessage(error: { message?: string } | null | undefined): string {
   const message = error?.message ?? ''
   if (/failed to fetch|network|load failed/i.test(message)) {

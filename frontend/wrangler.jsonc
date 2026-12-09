@@ -8,6 +8,14 @@
     "directory": ".open-next/assets",
     "binding": "ASSETS"
   },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "renon-team-dashboard",
+      "database_id": "400ef627-e409-4c1a-82d2-38a58d855bc5",
+      "migrations_dir": "drizzle"
+    }
+  ],
   "observability": {
     "enabled": true
   },
@@ -18,7 +26,5 @@
       "custom_domain": true
     }
   ],
-  "vars": {
-    "NEXT_PUBLIC_SUPABASE_URL": "https://qajeogjbthunjgfsfyag.supabase.co"
-  }
+  "vars": {}
 }

@@ -1,13 +1,17 @@
 "use client";
 
-"use client";
-
-import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
-import type { Session } from '@supabase/supabase-js'
-import { createClient, isSupabaseConfigured } from '@/lib/supabase'
+import { useCallback, useContext, useEffect, useMemo, useState, createContext, type ReactNode } from 'react'
 import { fetchOwnProfile } from '@/services/profileService'
-import { signup } from '@/services/signupService'
 import type { Profile } from '@/types/database'
+
+interface Session { user: { id: string; email: string } }
+
+async function authRequest(action: string, values: Record<string, string> = {}): Promise<{ profile: Profile }> {
+  const response = await fetch('/api/auth', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ action, ...values }) })
+  const body = await response.json() as { error?: string; profile: Profile }
+  if (!response.ok) throw new Error(body.error || 'Authentication request failed')
+  return body
+}
 
 export type AuthStatus = 'loading' | 'signed_out' | 'ready' | 'inactive' | 'profile_error'
 
@@ -27,7 +31,7 @@ const AuthContext = createContext<AuthContextValue | null>(null)
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [session, setSession] = useState<Session | null>(null)
   const [profile, setProfile] = useState<Profile | null>(null)
-  const [status, setStatus] = useState<AuthStatus>(isSupabaseConfigured ? 'loading' : 'signed_out')
+  const [status, setStatus] = useState<AuthStatus>('loading')
 
   const loadProfile = useCallback(async (s: Session | null) => {
     if (!s) { setProfile(null); setStatus('signed_out'); return }
@@ -43,58 +47,50 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [])
 
   useEffect(() => {
-    if (!isSupabaseConfigured) return
-    const sb = createClient()
-    sb.auth.getSession().then(({ data }) => { setSession(data.session); void loadProfile(data.session) })
-    const { data: sub } = sb.auth.onAuthStateChange((event, next) => {
-      if (event === 'TOKEN_REFRESHED') { setSession(next); return }
+    let live = true
+    fetch('/api/auth', { cache: 'no-store' }).then((r) => r.json() as Promise<{ profile: Profile | null }>).then(({ profile }) => {
+      if (!live) return
+      const next = profile ? { user: { id: profile.id, email: profile.email } } : null
       setSession(next)
-      setTimeout(() => { void loadProfile(next) }, 0)
-    })
-    return () => sub.subscription.unsubscribe()
+      void loadProfile(next)
+    }).catch(() => { if (live) { setSession(null); setStatus('profile_error') } })
+    return () => { live = false }
   }, [loadProfile])
 
   const signIn = useCallback(async (email: string, password: string) => {
     try {
-      const sb = createClient()
-      const { error } = await sb.auth.signInWithPassword({ email: email.trim(), password })
-      if (!error) return null
-      const status = error.status ?? 0
-
-      // Keep credentials and server response text out of logs and the UI, while
-      // preserving the status/code needed to diagnose non-credential failures.
-      console.warn('Supabase sign-in failed', { status, code: error.code })
-      if (status === 400 || /invalid login/i.test(error.message)) {
-        return 'That email and password do not match. Check both and try again.'
-      }
-      if (status === 429) {
-        return 'Too many sign-in attempts. Wait a few minutes, then try again.'
-      }
-      if (status >= 500) {
-        return `The sign-in service returned error ${status}${error.code ? ` (${error.code})` : ''}. Please try again shortly or contact your team coordinator.`
-      }
-      return `We could not complete sign-in (error ${status || error.code || 'unknown'}). Please try again or contact your team coordinator.`
+      const result = await authRequest('signin', { email: email.trim(), password })
+      const next = { user: { id: result.profile.id, email: result.profile.email } }
+      setSession(next)
+      await loadProfile(next)
+      return null
     } catch (error) {
-      console.warn('Supabase sign-in request failed before receiving a response', {
-        name: error instanceof Error ? error.name : 'UnknownError',
-      })
-      return 'We could not reach the sign-in service. Check your connection and try again.'
+      return error instanceof Error ? error.message : 'We could not reach the sign-in service. Check your connection and try again.'
+    }
+  }, [loadProfile])
+
+  const signUp = useCallback(async (fullName: string, email: string, password: string) => {
+    try {
+      await authRequest('signup', { fullName, email, password })
+      return { success: true }
+    } catch (error) {
+      return { success: false, error: error instanceof Error ? error.message : 'We could not create your account. Please try again.' }
     }
   }, [])
 
-  const signUp = useCallback(async (fullName: string, email: string, password: string) => {
-    return signup({ fullName, email, password })
-  }, [])
-
   const signOut = useCallback(async () => {
-    const sb = createClient()
-    await sb.auth.signOut()
+    await authRequest('signout')
+    setSession(null)
+    setProfile(null)
+    setStatus('signed_out')
   }, [])
 
   const refreshProfile = useCallback(async () => {
-    const sb = createClient()
-    const { data } = await sb.auth.getSession()
-    await loadProfile(data.session)
+    const response = await fetch('/api/auth', { cache: 'no-store' })
+    const { profile: current } = await response.json() as { profile: Profile | null }
+    const next = current ? { user: { id: current.id, email: current.email } } : null
+    setSession(next)
+    await loadProfile(next)
   }, [loadProfile])
 
   const value = useMemo<AuthContextValue>(

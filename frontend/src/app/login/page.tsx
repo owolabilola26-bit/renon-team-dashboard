@@ -1,7 +1,6 @@
 "use client";
 
 import { useAuth } from "@/features/auth/AuthProvider";
-import { isSupabaseConfigured } from "@/lib/supabase";
 import { WordMark } from "@/components/common/Logo";
 import { ThemeToggle } from "@/components/common/ThemeToggle";
 import { useRouter } from "next/navigation";
@@ -45,12 +44,6 @@ export default function Login() {
           <h1 className="mb-1 text-xl">Team dashboard</h1>
           <p className="mb-6 text-sm text-muted">Sign in to your Renon team account.</p>
 
-          {!isSupabaseConfigured && (
-            <p role="alert" className="mb-4 border-2 border-danger p-3 text-sm text-danger">
-              The site is not connected to Supabase yet. Add NEXT_PUBLIC_SUPABASE_URL and NEXT_PUBLIC_SUPABASE_ANON_KEY.
-            </p>
-          )}
-
           <form onSubmit={onSubmit} className="space-y-4" noValidate={false}>
             <div>
               <label htmlFor="email" className="mb-1.5 block text-sm font-medium">Email</label>
@@ -74,7 +67,7 @@ export default function Login() {
 
             {error && <p role="alert" className="border-2 border-danger p-3 text-sm text-danger">{error}</p>}
 
-            <button type="submit" disabled={busy || !isSupabaseConfigured} className="btn-primary w-full">
+            <button type="submit" disabled={busy} className="btn-primary w-full">
               {busy ? 'Signing in…' : 'Sign in'}
             </button>
           </form>
