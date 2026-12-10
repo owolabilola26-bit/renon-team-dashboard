@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect, useId, useRef, useState } from 'react'
-import { ChevronDown, Monitor, Moon, Sun } from 'lucide-react'
+import { Monitor, Moon, Sun } from 'lucide-react'
 import { useTheme, type ThemePreference } from '@/features/theme/ThemeProvider'
 
 const options: { value: ThemePreference; label: string; Icon: typeof Sun }[] = [
@@ -50,29 +50,28 @@ export function ThemeToggle({ className = '' }: { className?: string }) {
         ref={triggerRef}
         type="button"
         className="theme-trigger"
-        aria-label={`Theme preference: ${selected.label}`}
+        aria-label={`Theme: ${selected.label}. Change theme`}
+        title={`Theme: ${selected.label}`}
         aria-haspopup="true"
         aria-expanded={open}
         aria-controls={menuId}
         onClick={() => setOpen((value) => !value)}
       >
         <SelectedIcon size={18} aria-hidden />
-        <span>{selected.label}</span>
-        <ChevronDown size={16} aria-hidden className={open ? 'rotate-180' : ''} />
       </button>
       {open && (
-        <div id={menuId} className="theme-menu" role="group" aria-label="Preferred theme">
+        <div id={menuId} className="theme-menu grid grid-cols-3 gap-1" role="group" aria-label="Preferred theme">
           {options.map(({ value, label, Icon }) => (
             <button
               key={value}
               type="button"
-              className="theme-menu-option"
+              className="theme-menu-option aspect-square w-11 justify-center px-0"
               aria-pressed={preference === value}
+              aria-label={`Use ${label.toLowerCase()} theme`}
+              title={label}
               onClick={() => choose(value)}
             >
               <Icon size={18} aria-hidden />
-              <span>{label}</span>
-              {preference === value && <span className="theme-menu-current">Current</span>}
             </button>
           ))}
         </div>
