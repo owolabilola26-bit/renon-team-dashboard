@@ -1,8 +1,8 @@
-BRAND HEADING FONT: Pixeloid Sans Bold
+The headings use Renon Pixel Display, a WOFF2 web conversion of Pixeloid Sans Bold by GGBotNet.
 
-Put the font file here, named exactly:
-  PixeloidSans-Bold.woff2   (preferred)
-  PixeloidSans-Bold.ttf     (also works)
+The converted face is renamed to respect Pixeloid's Reserved Font Name. Its appearance is
+Pixeloid Sans Bold; Poppins remains the fallback.
 
-Until then, headings fall back to Poppins Bold and nothing breaks.
-Check the font's licence before adding it to a public repository.
+Font source: https://fontpixel.com/downloads/pixeloid-sans-bold-9px-square.woff2
+Original font and author: https://ggbot.itch.io/pixeloid-font
+License: SIL Open Font License 1.1, included in OFL-RenonPixelDisplay.txt

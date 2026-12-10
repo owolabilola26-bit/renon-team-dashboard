@@ -33,7 +33,7 @@ const config: Config = {
       },
       fontFamily: {
         sans: ['Poppins', 'system-ui', 'sans-serif'],
-        pixel: ['"Pixeloid Sans"', 'Poppins', 'system-ui', 'sans-serif'],
+        pixel: ['"Renon Pixel Display"', 'Poppins', 'system-ui', 'sans-serif'],
       },
       borderRadius: { DEFAULT: '2px', md: '2px', lg: '2px' },
       boxShadow: { pixel: '4px 4px 0 0 rgb(var(--c-shadow))', 'pixel-sm': '3px 3px 0 0 rgb(var(--c-shadow))' },

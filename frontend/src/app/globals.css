@@ -2,7 +2,14 @@
 @tailwind components;
 @tailwind utilities;
 
-/* Pixeloid Sans is optional; headings use the Poppins fallback until its licensed files are added. */
+/* Pixeloid Sans Bold web conversion, renamed under its SIL OFL Reserved Font Name. */
+@font-face {
+  font-family: "Renon Pixel Display";
+  src: url("/fonts/RenonPixelDisplay-Bold.woff2") format("woff2");
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+}
 
 /* RENON palette and accessible semantic tokens. */
 :root {
@@ -94,7 +101,7 @@
   html { color-scheme: light; }
   html.dark { color-scheme: dark; }
   body { @apply bg-page text-ink font-sans antialiased; font-weight: 400; }
-  h1, h2, h3 { @apply font-pixel font-bold; }
+  h1, h2, h3, h4, h5, h6 { @apply font-pixel font-bold; }
   :focus-visible { outline: 3px solid rgb(var(--c-focus)); outline-offset: 2px; }
   ::selection { background: rgb(var(--c-accent)); color: rgb(var(--c-on-accent)); }
 }
