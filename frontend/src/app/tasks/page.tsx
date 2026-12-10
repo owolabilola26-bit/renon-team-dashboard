@@ -48,30 +48,25 @@ export default function Tasks() {
       <PageHeader
         title="Tasks"
         description="All team tasks, with owners and follow-up partners."
+        actions={<>
+          <label className="flex min-h-11 items-center gap-2 text-sm text-muted">
+            <span>Status</span>
+            <select
+              value={filterStatus}
+              onChange={(e) => setFilterStatus(parseTaskFilter(e.target.value))}
+              className="field w-auto min-w-0 text-sm"
+            >
+              {taskFilterOptions.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
+            </select>
+          </label>
+          <Link href="/tasks/new" className="btn-primary min-h-11">New Task</Link>
+        </>}
       />
       {error && (
         <div className="mb-4 p-3 rounded-md bg-destructive/10 text-destructive border border-destructive/20">
           {error}
         </div>
       )}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
-        <div className="flex items-center gap-4">
-          <h2 className="text-lg font-bold">Tasks</h2>
-          <div className="flex items-center gap-2">
-            <span className="text-xs text-muted">Status:</span>
-            <select
-              value={filterStatus}
-              onChange={(e) => setFilterStatus(parseTaskFilter(e.target.value))}
-              className="field text-sm"
-            >
-              {taskFilterOptions.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
-            </select>
-          </div>
-        </div>
-        <Link href="/tasks/new" className="btn-primary">
-          New Task
-        </Link>
-      </div>
       {loading && <p className="text-sm text-muted">Loading tasks&hellip;</p>}
       {!loading && filtered.length === 0 && !error && (
         <EmptyState title="No tasks found">

@@ -45,21 +45,18 @@ export default function MyTasks() {
       <PageHeader
         title="My Tasks"
         description="Tasks where you are the Primary Owner."
+        actions={<label className="flex min-h-11 items-center gap-2 text-sm text-muted">
+          <span>Status</span>
+          <select value={filterStatus} onChange={(event) => setFilterStatus(parseTaskFilter(event.target.value))} className="field w-auto min-w-0">
+            {taskFilterOptions.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
+          </select>
+        </label>}
       />
       {error && (
         <div className="mb-4 p-3 rounded-md bg-destructive/10 text-destructive border border-destructive/20">
           {error}
         </div>
       )}
-      <div className="mb-6 flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
-        <h2 className="text-lg font-bold">My Tasks</h2>
-        <label className="flex items-center gap-2 text-sm text-muted">
-          Status:
-          <select value={filterStatus} onChange={(event) => setFilterStatus(parseTaskFilter(event.target.value))} className="field w-auto">
-            {taskFilterOptions.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
-          </select>
-        </label>
-      </div>
       {loading && <p className="text-sm text-muted">Loading your tasks&hellip;</p>}
       {!loading && filteredTasks.length === 0 && !error && (
         <EmptyState title={tasks.length === 0 ? "No tasks assigned to you" : "No tasks found"}>

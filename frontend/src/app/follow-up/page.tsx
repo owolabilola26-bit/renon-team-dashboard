@@ -43,9 +43,6 @@ export default function FollowUp() {
           {error}
         </div>
       )}
-      <div className="flex items-center justify-between mb-6">
-        <h2 className="text-lg font-bold">Follow-up Tasks</h2>
-      </div>
       {loading && <p className="text-sm text-muted">Loading your follow-up tasks&hellip;</p>}
       {!loading && tasks.length === 0 && !error && (
         <EmptyState title="No follow-up tasks">

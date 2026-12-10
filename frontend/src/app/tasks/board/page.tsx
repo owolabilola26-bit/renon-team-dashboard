@@ -82,28 +82,21 @@ export default function TaskBoard() {
     <ProtectedPage>
       <PageHeader
         title="Task Board"
-        description="Drag tasks between columns to update their status."
+        description="Swipe through columns on mobile, or drag tasks to change their status."
+        actions={isAdmin && <Link href="/tasks/new" className="btn-primary min-h-11">New Task</Link>}
       />
       {error && (
         <div className="mb-4 p-3 rounded-md bg-destructive/10 text-destructive border border-destructive/20">
           {error}
         </div>
       )}
-      <div className="flex items-center justify-between mb-6">
-        <h2 className="text-lg font-bold">Task Board</h2>
-        {isAdmin && (
-          <Link href="/tasks/new" className="btn-primary">
-            New Task
-          </Link>
-        )}
-      </div>
       {loading && <p className="text-sm text-muted">Loading tasks…</p>}
       {!loading && (
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:h-[calc(100vh-200px)] xl:grid-cols-5 xl:overflow-hidden">
+        <div className="-mx-4 flex snap-x snap-mandatory gap-4 overflow-x-auto px-4 pb-4 [scrollbar-width:thin] md:mx-0 md:grid md:grid-cols-2 md:overflow-visible md:px-0 md:pb-0 xl:h-[calc(100vh-200px)] xl:grid-cols-5 xl:overflow-hidden">
           {columns.map((col) => (
             <div
               key={col.id}
-              className="flex min-h-64 min-w-0 flex-col border-2 border-line bg-surface xl:min-h-0"
+              className="flex min-h-64 w-[min(84vw,22rem)] shrink-0 snap-start flex-col border-2 border-line bg-surface md:w-auto md:min-w-0 md:shrink md:snap-none xl:min-h-0"
             >
               <div className="flex items-center justify-between px-4 py-3 border-b-2 border-line">
                 <h3 className="text-base font-bold text-ink">{col.label}</h3>

@@ -10,7 +10,7 @@ import { listGoals, createGoal, listTasks, getGoalProgress } from "@/services/ta
 import { useAuth } from "@/features/auth/AuthProvider";
 import { formatDate } from "@/utils/text";
 import { TaskCard } from "@/components/common/TaskCard";
-import type { MonthlyGoal, Task } from "@/types/database";
+import type { MonthlyGoal } from "@/types/database";
 import type { TaskWithDetails, GoalProgress } from "@/services/taskService";
 
 export default function Goals() {
@@ -111,6 +111,7 @@ export default function Goals() {
       <PageHeader
         title="Monthly Goals"
         description="What the team is working towards this month."
+        actions={isAdmin && <button type="button" className="btn-primary min-h-11" onClick={() => setCreating((value) => !value)}>{creating ? "Cancel" : "New Goal"}</button>}
       />
       {error && (
         <div className="mb-4 p-3 rounded-md bg-destructive/10 text-destructive border border-destructive/20">
@@ -118,18 +119,6 @@ export default function Goals() {
         </div>
       )}
       {success && <p role="status" className="mb-4 border-2 border-success bg-success/10 p-3 text-sm text-success">{success}</p>}
-      <div className="mb-6 flex flex-col justify-end gap-4 sm:flex-row sm:items-center">
-        {isAdmin && (
-          <button
-            type="button"
-            className="btn-primary"
-            onClick={() => setCreating(!creating)}
-          >
-            {creating ? "Cancel" : "New Goal"}
-          </button>
-        )}
-      </div>
-
       {creating && (
         <div className="mb-6 rounded-lg border p-4">
           <form onSubmit={handleCreateGoal} className="space-y-4">
