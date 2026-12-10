@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { ThemeProvider } from "@/features/theme/ThemeProvider";
 import { AuthProvider } from "@/features/auth/AuthProvider";
+import { ThemeToggle } from "@/components/common/ThemeToggle";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -24,6 +25,7 @@ export default function RootLayout({
       </head>
       <body>
         <ThemeProvider>
+          <ThemeToggle />
           <AuthProvider>{children}</AuthProvider>
         </ThemeProvider>
       </body>

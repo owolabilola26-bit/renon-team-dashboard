@@ -5,7 +5,6 @@ import { useEffect, useState, type ReactNode } from "react";
 import { ProtectedPage } from "@/components/ProtectedPage";
 import { PageHeader } from "@/components/common/PageHeader";
 import { Badge } from "@/components/common/Badge";
-import { ThemeToggle } from "@/components/common/ThemeToggle";
 import { useAuth } from "@/features/auth/AuthProvider";
 import { countPendingProfiles } from "@/services/profileService";
 import { formatDate } from "@/utils/text";
@@ -44,10 +43,6 @@ function SettingsContent() {
       <PageHeader title="Settings" description={isAdmin ? "Your preferences and team access." : "Your preferences and account details."} />
 
       <div className="space-y-6">
-        <Section title="Appearance" description="Choose the look that is easiest on your eyes. It is remembered on this device.">
-          <ThemeToggle />
-        </Section>
-
         <Section title="Account">
           <dl className="grid gap-4 text-sm sm:grid-cols-2">
             <div>

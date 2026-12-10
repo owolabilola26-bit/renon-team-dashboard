@@ -5,7 +5,6 @@ import { usePathname } from 'next/navigation';
 import { Menu } from 'lucide-react';
 import { SymbolMark } from '@/components/common/Logo';
 import { ToastProvider } from '@/components/common/Toast';
-import { ThemeToggle } from '@/components/common/ThemeToggle';
 import { Sidebar } from './Sidebar';
 
 /**
@@ -44,14 +43,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         </aside>
 
         <div className="app-main-shell min-w-0 lg:ml-64">
-          <div className="flex items-center justify-between border-b-2 border-line bg-surface px-3 py-2 sm:px-4 lg:hidden">
+          <div className="flex items-center justify-start gap-3 border-b-2 border-line bg-surface px-3 py-2 sm:px-4 lg:hidden">
             <SymbolMark className="h-5" />
-            <div className="flex items-center gap-1 sm:gap-2">
-              <ThemeToggle className="theme-toggle-mobile" />
-              <button type="button" onClick={() => setOpen(true)} className="btn-secondary min-w-11 px-2" aria-label="Open expanded menu" aria-expanded={open}>
-                <Menu size={18} aria-hidden />
-              </button>
-            </div>
+            <button type="button" onClick={() => setOpen(true)} className="btn-secondary min-w-11 px-2" aria-label="Open expanded menu" aria-expanded={open}>
+              <Menu size={18} aria-hidden />
+            </button>
           </div>
 
           {open && (

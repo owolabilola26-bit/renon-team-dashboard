@@ -3,7 +3,6 @@
 import { useState } from "react";
 import Link from "next/link";
 import { WordMark } from "@/components/common/Logo";
-import { ThemeToggle } from "@/components/common/ThemeToggle";
 import { signup, type SignupResult } from "@/services/signupService";
 import { Eye, EyeOff } from "lucide-react";
 
@@ -76,8 +75,6 @@ export default function Signup() {
 
   return (
     <div className="flex min-h-screen flex-col">
-      <div className="flex justify-end p-4"><ThemeToggle /></div>
-
       <main className="flex flex-1 flex-col items-center justify-center px-4 pb-16">
         <WordMark className="mb-2 h-10 sm:h-14" />
         <p className="mb-10 text-sm text-muted">Create your Renon team account</p>

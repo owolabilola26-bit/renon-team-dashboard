@@ -108,9 +108,11 @@
   .btn-secondary { @apply btn bg-transparent text-ink enabled:hover:bg-raised; }
   .field { @apply w-full border-2 border-line bg-page px-3 py-2.5 text-sm text-ink placeholder:text-muted focus:border-ink; }
 
-  .theme-toggle { @apply inline-flex items-center gap-1; }
-  .theme-choice { @apply inline-flex h-11 min-w-[44px] items-center justify-center gap-1 border-2 border-line bg-surface px-2 text-xs font-medium text-ink transition-colors; }
-  .theme-choice[aria-pressed="true"] { @apply border-ink bg-accent text-on-accent; }
+  .theme-trigger { @apply inline-flex min-h-11 items-center gap-2 border-2 border-line bg-surface px-3 text-sm font-medium text-ink shadow-pixel-sm transition-colors hover:border-ink hover:bg-raised; }
+  .theme-menu { @apply absolute right-0 top-[calc(100%+0.5rem)] z-50 w-48 border-2 border-line bg-surface p-1 shadow-pixel; }
+  .theme-menu-option { @apply flex min-h-11 w-full items-center gap-3 px-3 text-left text-sm text-ink hover:bg-raised focus-visible:bg-raised; }
+  .theme-menu-option[aria-pressed="true"] { @apply bg-accent text-on-accent; }
+  .theme-menu-current { @apply ml-auto text-xs font-medium; }
 
   .chip-status-todo,
   .chip-priority-medium { background: rgb(var(--c-chip-todo-bg)); color: rgb(var(--c-chip-todo-ink)); border-color: rgb(var(--c-chip-todo-line)); }
@@ -126,6 +128,8 @@
 
 .sidebar-drawer-backdrop { background: rgb(var(--c-overlay) / .72); }
 dialog::backdrop { background: rgb(var(--c-overlay) / .72); }
+
+.theme-control-fixed { position: fixed; z-index: 50; top: max(.75rem, env(safe-area-inset-top)); right: max(.75rem, env(safe-area-inset-right)); }
 
 .btn:disabled {
   border-color: rgb(var(--c-disabled-line));
@@ -182,9 +186,6 @@ dialog::backdrop { background: rgb(var(--c-overlay) / .72); }
   :root[data-sidebar-collapsed="true"] .sidebar-utilities { flex-direction: column; }
   :root[data-sidebar-collapsed="true"] .sidebar-utilities > a,
   :root[data-sidebar-collapsed="true"] .sidebar-utilities > button { width: 100%; }
-  :root[data-sidebar-collapsed="true"] .theme-toggle { flex-direction: column; }
-  :root[data-sidebar-collapsed="true"] .theme-choice { width: 44px; padding-right: 0; padding-left: 0; }
-  :root[data-sidebar-collapsed="true"] .theme-choice-label { display: none; }
 }
 
 @media (max-width: 1023px) {
@@ -203,15 +204,7 @@ dialog::backdrop { background: rgb(var(--c-overlay) / .72); }
   .app-sidebar .sidebar-navigation { padding-right: .35rem; padding-left: .35rem; }
   .app-sidebar .sidebar-nav-link { min-height: 44px; justify-content: center; padding-right: .25rem; padding-left: .25rem; }
   .app-sidebar .sidebar-footer { padding-right: .35rem; padding-left: .35rem; }
-  .app-sidebar .theme-toggle { flex-direction: column; }
-  .app-sidebar .theme-choice { width: 44px; padding-right: 0; padding-left: 0; }
-  .app-sidebar .theme-choice-label { display: none; }
   .app-sidebar .sidebar-utilities { flex-direction: column; }
   .app-sidebar .sidebar-utilities > a,
   .app-sidebar .sidebar-utilities > button { width: 100%; min-height: 44px; padding-right: 0; padding-left: 0; }
-}
-
-@media (max-width: 1023px) {
-  .theme-toggle-mobile .theme-choice { width: 52px; min-width: 52px; padding-right: .2rem; padding-left: .2rem; }
-  .theme-toggle-mobile .theme-choice-label { font-size: .55rem; }
 }
