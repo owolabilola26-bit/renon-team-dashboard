@@ -133,7 +133,7 @@ export function TaskDetailContent({ task }: { task: TaskWithDetails }) {
       const updated = !isAdmin && taskData.status === "todo" && status === "in_progress"
         ? await startTask(taskData.id)
         : await updateTaskStatus(taskData.id, status)
-      setTaskData(updated)
+      setTaskData((previous) => ({ ...previous, ...updated }))
       setSuccess("Task status updated.")
     } catch (error) {
       throw error instanceof Error ? error : new Error("The task status could not be updated.")

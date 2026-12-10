@@ -217,7 +217,7 @@ function DashboardContent() {
     const updated = !isAdmin && task.status === "todo" && status === "in_progress"
       ? await startTask(taskId)
       : await updateTaskStatus(taskId, status);
-    const replaceTask = (items: TaskWithDetails[]) => items.map((item) => item.id === taskId ? updated : item);
+    const replaceTask = (items: TaskWithDetails[]) => items.map((item) => item.id === taskId ? { ...item, ...updated } : item);
     setTasks(replaceTask);
     setMyTasks(replaceTask);
     setFollowUpTasks(replaceTask);
