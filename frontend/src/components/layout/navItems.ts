@@ -37,6 +37,7 @@ export const memberNav: NavItem[] = [
   { to: '/my-tasks', label: 'My Tasks', icon: ListChecks },
   { to: '/follow-up', label: 'Follow-up Tasks', icon: Handshake },
   { to: '/goals', label: 'Monthly Goals', icon: CalendarCheck },
+  { to: '/activity', label: 'Activity', icon: Activity },
   { to: '/team', label: 'Team', icon: Users },
   { to: '/profile', label: 'My Profile', icon: UserRound },
   { to: '/settings', label: 'Settings', icon: Settings },

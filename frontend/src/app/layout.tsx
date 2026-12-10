@@ -14,11 +14,11 @@ export default function RootLayout({
   children: React.ReactNode;
 }) {
   return (
-    <html lang="en" className="dark" suppressHydrationWarning>
+    <html lang="en" suppressHydrationWarning>
       <head>
         <script
           dangerouslySetInnerHTML={{
-            __html: `try { if (localStorage.getItem("renon-sidebar-collapsed") === "true") document.documentElement.dataset.sidebarCollapsed = "true"; } catch {}`,
+            __html: `try { const root = document.documentElement; if (localStorage.getItem("renon-sidebar-collapsed") === "true") root.dataset.sidebarCollapsed = "true"; let theme = localStorage.getItem("renon-theme"); if (theme !== "light" && theme !== "dark" && theme !== "system") theme = "system"; const dark = theme === "dark" || (theme === "system" && matchMedia("(prefers-color-scheme: dark)").matches); root.classList.toggle("dark", dark); root.style.colorScheme = dark ? "dark" : "light"; } catch {}`,
           }}
         />
       </head>

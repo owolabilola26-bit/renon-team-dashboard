@@ -35,8 +35,9 @@ export function TaskCard({
   const overdue = task.due_date && new Date(task.due_date) < new Date() && task.status !== "completed"
 
   return (
-    <div
-      className={`border-2 ${isDragging ? "border-info" : "border-line"} bg-surface p-4 rounded-lg ${overdue ? "border-danger" : ""} ${draggable ? "cursor-grab active:cursor-grabbing" : ""} ${isBusy ? "opacity-50" : ""}`}
+    <Link
+      href={`/tasks/${task.id}`}
+      className={`group block border-2 ${isDragging ? "border-info" : "border-line"} bg-surface p-4 rounded-lg transition-colors hover:border-ink focus-visible:outline ${overdue ? "border-danger" : ""} ${draggable ? "cursor-grab active:cursor-grabbing" : ""} ${isBusy ? "opacity-50" : ""}`}
       draggable={draggable}
       onDragStart={onDragStart}
       onDragEnd={onDragEnd}
@@ -44,7 +45,7 @@ export function TaskCard({
     >
       <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3 mb-2">
         <div className="flex-1">
-          <h3 className="text-base font-bold text-ink">{task.title}</h3>
+          <h3 className="text-base font-bold text-ink group-hover:underline">{task.title}</h3>
           {task.expected_deliverable && (
             <p className="text-sm text-muted line-clamp-1">{task.expected_deliverable}</p>
           )}
@@ -91,15 +92,13 @@ export function TaskCard({
         <div className="text-xs text-muted">
           Due: {task.due_date ?? "—"}
         </div>
-        <div className="text-xs text-muted">
-          Progress: {task.progress_percent}%
+        <div className="flex min-w-28 items-center gap-2 text-xs text-muted" aria-label={`Progress ${task.progress_percent}%`}>
+          <div className="h-2 flex-1 overflow-hidden border border-line bg-raised" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={task.progress_percent} aria-label="Task progress">
+            <div className="h-full bg-brand-blue" style={{ width: `${Math.max(0, Math.min(100, task.progress_percent))}%` }} />
+          </div>
+          <span>{task.progress_percent}%</span>
         </div>
-        {showActions && (
-          <Link href={`/tasks/${task.id}`} className="text-sm text-primary hover:underline">
-            View
-          </Link>
-        )}
       </div>
-    </div>
+    </Link>
   )
 }

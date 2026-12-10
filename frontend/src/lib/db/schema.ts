@@ -58,7 +58,8 @@ export const taskActivity = sqliteTable("task_activity", {
 export const subtasks = sqliteTable("subtasks", {
   id: text("id").primaryKey(), task_id: text("task_id").notNull().references(() => tasks.id, { onDelete: "cascade" }),
   title: text("title").notNull(), description: text("description"), status: text("status").notNull().default("todo"), due_date: text("due_date"),
-  completed_at: text("completed_at"), created_by: text("created_by").references(() => profiles.id, { onDelete: "set null" }), created_at: createdAt(), updated_at: updatedAt(),
+  completed_at: text("completed_at"), created_by: text("created_by").references(() => profiles.id, { onDelete: "set null" }),
+  created_at: createdAt(), updated_at: updatedAt(),
 })
 
 export const notifications = sqliteTable("notifications", {

@@ -1,20 +1,26 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import Link from "next/link";
 import { ProtectedPage } from "@/components/ProtectedPage";
 import { PageHeader } from "@/components/common/PageHeader";
 import { EmptyState } from "@/components/common/EmptyState";
 import { TextField, TextArea } from "@/components/common/Field";
-import { listGoals, createGoal, updateGoal, deleteGoal } from "@/services/taskService";
+import { listGoals, createGoal, listTasks, getGoalProgress } from "@/services/taskService";
 import { useAuth } from "@/features/auth/AuthProvider";
 import { formatDate } from "@/utils/text";
-import type { MonthlyGoal } from "@/types/database";
+import { TaskCard } from "@/components/common/TaskCard";
+import type { MonthlyGoal, Task } from "@/types/database";
+import type { TaskWithDetails, GoalProgress } from "@/services/taskService";
 
 export default function Goals() {
   const { isAdmin } = useAuth();
   const [goals, setGoals] = useState<MonthlyGoal[]>([]);
+  const [tasks, setTasks] = useState<TaskWithDetails[]>([]);
+  const [goalProgress, setGoalProgress] = useState<GoalProgress[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [success, setSuccess] = useState<string | null>(null);
   const [creating, setCreating] = useState(false);
   const [newGoal, setNewGoal] = useState<{
     title: string;
@@ -34,14 +40,16 @@ export default function Goals() {
     setLoading(true);
     setError(null);
     try {
-      const list = await listGoals();
+      const [list, progress, allTasks] = await Promise.all([listGoals(), getGoalProgress(), isAdmin ? listTasks() : Promise.resolve([] as TaskWithDetails[])]);
       setGoals(list);
+      setGoalProgress(progress);
+      setTasks(allTasks);
     } catch (e) {
       setError(e instanceof Error ? e.message : "Failed to load goals.");
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [isAdmin]);
 
   useEffect(() => {
     loadGoals();
@@ -72,6 +80,7 @@ export default function Goals() {
   async function handleCreateGoal(e: React.FormEvent) {
     e.preventDefault();
     setError(null);
+    setSuccess(null);
     setMonthError(null);
 
     const parsedMonth = parseMonthInput(newGoal.month);
@@ -81,7 +90,8 @@ export default function Goals() {
     }
 
     try {
-      await createGoal({ ...newGoal, month: parsedMonth });
+      if (!newGoal.title.trim() || !newGoal.expected_outcome.trim()) throw new Error("Enter a title and expected outcome.");
+      await createGoal({ ...newGoal, title: newGoal.title.trim(), expected_outcome: newGoal.expected_outcome.trim(), month: parsedMonth, deadline: newGoal.deadline || null });
       setNewGoal({
         title: "",
         expected_outcome: "",
@@ -90,28 +100,9 @@ export default function Goals() {
         status: "active",
       });
       await loadGoals();
+      setSuccess("Goal created.");
     } catch (e) {
       setError(e instanceof Error ? e.message : "Failed to create goal.");
-    }
-  }
-
-  async function handleToggleGoal(id: string, currentStatus: string) {
-    try {
-      const newStatus = currentStatus === "active" ? "completed" : "active";
-      await updateGoal(id, { status: newStatus as "active" | "completed" | "archived" });
-      await loadGoals();
-    } catch (e) {
-      setError(e instanceof Error ? e.message : "Failed to update goal.");
-    }
-  }
-
-  async function handleDeleteGoal(id: string) {
-    if (!window.confirm("Delete this goal?")) return;
-    try {
-      await deleteGoal(id);
-      await loadGoals();
-    } catch (e) {
-      setError(e instanceof Error ? e.message : "Failed to delete goal.");
     }
   }
 
@@ -126,6 +117,7 @@ export default function Goals() {
           {error}
         </div>
       )}
+      {success && <p role="status" className="mb-4 border-2 border-success bg-success/10 p-3 text-sm text-success">{success}</p>}
       <div className="mb-6 flex flex-col justify-end gap-4 sm:flex-row sm:items-center">
         {isAdmin && (
           <button
@@ -201,18 +193,20 @@ export default function Goals() {
       )}
       {!loading && goals.length > 0 && (
         <div className="space-y-3">
-          {goals.map((g) => (
-            <div key={g.id} className="border-2 border-line rounded-lg p-4">
+          {goals.map((g) => {
+            const progress = goalProgress.find((entry) => entry.goal_id === g.id);
+            const percent = progress?.percent ?? 0;
+            return <Link key={g.id} href={`/goals/${g.id}`} className="group block border-2 border-line bg-surface p-4 transition-colors hover:border-ink hover:bg-raised focus-visible:outline-offset-4">
               <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3 mb-2">
                 <div className="flex-1">
                   <h3 className="text-base font-bold text-ink">{g.title}</h3>
                   <p className="text-sm text-muted">{g.expected_outcome}</p>
                 </div>
                 <div className="flex flex-wrap gap-2">
-                  <span className={`px-2 py-0.5 rounded text-xs font-medium ${
-                    g.status === "completed" ? "bg-success/10 text-success border-success" :
-                    g.status === "archived" ? "bg-muted/10 text-muted border-line" :
-                    "bg-info/10 text-info border-info"
+                  <span className={`border px-2 py-0.5 text-xs font-medium ${
+                    g.status === "completed" ? "chip-status-completed" :
+                    g.status === "archived" ? "chip-status-todo" :
+                    "chip-status-in-progress"
                   }`}>
                     {g.status.charAt(0).toUpperCase() + g.status.slice(1)}
                   </span>
@@ -223,31 +217,18 @@ export default function Goals() {
                 <span className="text-sm text-muted">
                   {g.month ? new Date(g.month).toLocaleDateString("en-US", { month: "long", year: "numeric" }) : "—"}
                 </span>
-                <div className="flex gap-2">
-                  {isAdmin && (
-                    <>
-                      <button
-                        type="button"
-                        onClick={() => handleToggleGoal(g.id, g.status)}
-                        className="btn-secondary px-3 py-1 text-sm"
-                      >
-                        {g.status === "active" ? "Mark Complete" : "Mark Active"}
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => handleDeleteGoal(g.id)}
-                        className="btn-secondary px-3 py-1 text-sm text-danger hover:bg-danger/10"
-                      >
-                        Delete
-                      </button>
-                    </>
-                  )}
-                </div>
+                <span className="text-sm font-medium">{percent}% progress →</span>
               </div>
-            </div>
-          ))}
+              <div className="mt-3 h-2 overflow-hidden border border-line bg-raised" role="progressbar" aria-label={`${g.title} progress`} aria-valuemin={0} aria-valuemax={100} aria-valuenow={percent}><div className="h-full bg-brand-blue" style={{ width: `${percent}%` }} /></div>
+            </Link>
+          })}
         </div>
       )}
+      {isAdmin && !loading && <section className="mt-10 space-y-3" aria-labelledby="unassigned-goals-heading">
+        <h2 id="unassigned-goals-heading" className="text-xl font-semibold">Unassigned to a goal</h2>
+        <p className="text-sm text-muted">Assign these tasks to a monthly goal to include them in goal progress.</p>
+        {tasks.filter((task) => !task.goal_id).length ? <div className="grid gap-3 sm:grid-cols-2">{tasks.filter((task) => !task.goal_id).map((task) => <TaskCard key={task.id} task={task} />)}</div> : <p className="text-sm text-muted">All tasks are linked to a goal.</p>}
+      </section>}
     </ProtectedPage>
   );
 }

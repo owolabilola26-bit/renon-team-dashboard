@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 import { LogOut, X, Bell, PanelLeftClose, PanelLeftOpen } from "lucide-react";
 import { useAuth } from "@/features/auth/AuthProvider";
 import { WordMark, SymbolMark } from "@/components/common/Logo";
+import { ThemeToggle } from "@/components/common/ThemeToggle";
 import { getDisplayName } from "@/utils/displayName";
 import { adminNav, memberNav, type NavItem } from "./navItems";
 
@@ -85,6 +86,9 @@ export function Sidebar({
             <p className="truncate text-xs text-muted">{profile.professional_role || "Add your professional role"}</p>
           </Link>
           {isAdmin && <p className="mt-2 inline-block border-2 border-ink bg-accent px-2 py-0.5 text-xs font-medium text-on-accent">Admin</p>}
+        </div>
+        <div className="sidebar-theme">
+          <ThemeToggle />
         </div>
         <div className="sidebar-utilities flex gap-2">
           <Link href="/notifications" onClick={onNavigate} className="flex items-center justify-center border-2 border-transparent px-3 py-2 hover:border-line hover:bg-raised focus-visible:border-ink" aria-label="Notifications" title="Notifications">

@@ -1,544 +1,281 @@
 'use client'
 
-import { useState } from "react"
+import { useCallback, useEffect, useMemo, useState } from "react"
 import Link from "next/link"
 import { useAuth } from "@/features/auth/AuthProvider"
+import { useToast } from "@/components/common/Toast"
 import { statusColor, statusLabel, priorityColor, priorityLabel } from "@/components/common/TaskBadges"
-import { updateTaskStatus, updateTaskProgress, listSubtasks, createSubtask, updateSubtaskStatus, deleteSubtask, createTaskUpdate, createHandoverRequest } from "@/services/taskService"
-import { getDisplayName } from "@/utils/displayName"
+import { createHandoverRequest, createSubtask, createTaskUpdate, deleteSubtask, getTask, listSubtasks, startTask, updateSubtask, updateSubtaskStatus, updateTaskProgress, updateTaskStatus } from "@/services/taskService"
 import type { TaskWithDetails } from "@/services/taskService"
-import type { TaskStatus, Subtask } from "@/types/database"
-import { TextField, TextArea } from "@/components/common/Field"
+import type { Subtask, TaskStatus } from "@/types/database"
+import { TextArea, TextField } from "@/components/common/Field"
 
-interface Props {
-  task: TaskWithDetails
-}
-
-export function TaskDetailContent({ task }: Props) {
+export function TaskDetailContent({ task }: { task: TaskWithDetails }) {
   const { profile, isAdmin } = useAuth()
-  const [busy, setBusy] = useState(false)
-  const [editingStatus, setEditingStatus] = useState(false)
-  const [editingProgress, setEditingProgress] = useState(false)
-  const [newStatus, setNewStatus] = useState<string>(task.status)
-  const [newProgress, setNewProgress] = useState<number>(task.progress_percent)
+  const toast = useToast()
+  const [taskData, setTaskData] = useState(task)
   const [subtasks, setSubtasks] = useState<Subtask[]>([])
   const [subtasksLoading, setSubtasksLoading] = useState(true)
-  const [newSubtaskTitle, setNewSubtaskTitle] = useState("")
-  const [newSubtaskDesc, setNewSubtaskDesc] = useState("")
-  const [newSubtaskDueDate, setNewSubtaskDueDate] = useState("")
+  const [subtasksError, setSubtasksError] = useState<string | null>(null)
+  const [actionError, setActionError] = useState<string | null>(null)
+  const [success, setSuccess] = useState<string | null>(null)
+  const [busy, setBusy] = useState(false)
+  const [showSubtaskForm, setShowSubtaskForm] = useState(false)
+  const [newSubtask, setNewSubtask] = useState({ title: "", description: "", dueDate: "" })
+  const [editingSubtask, setEditingSubtask] = useState<string | null>(null)
+  const [subtaskDraft, setSubtaskDraft] = useState({ title: "", description: "", dueDate: "" })
   const [newUpdateNote, setNewUpdateNote] = useState("")
-
-  const isOwner = profile?.id === task.owner_id
-  const canEdit = isAdmin || isOwner
-  const canSubmitForReview = isOwner && task.status === "in_progress"
-  const canApproveOrReturn = isAdmin && task.status === "under_review"
-  const canRequestHandover = isOwner && (task.status === "in_progress" || task.status === "under_review") && task.task_followers?.some((f) => f.slot === 1)
-  const [showingHandoverForm, setShowingHandoverForm] = useState(false)
+  const [progressDraft, setProgressDraft] = useState(task.progress_percent)
+  const [statusDraft, setStatusDraft] = useState<TaskStatus>(task.status)
+  const [editingProgress, setEditingProgress] = useState(false)
+  const [editingStatus, setEditingStatus] = useState(false)
+  const [showHandover, setShowHandover] = useState(false)
   const [handoverReason, setHandoverReason] = useState("")
-  const [handoverWorkCompleted, setHandoverWorkCompleted] = useState("")
-  const [handoverRemainingWork, setHandoverRemainingWork] = useState("")
+  const [handoverCompleted, setHandoverCompleted] = useState("")
+  const [handoverRemaining, setHandoverRemaining] = useState("")
   const [handoverNotes, setHandoverNotes] = useState("")
-  const statusClass = statusColor(task.status)
-  const priorityClass = priorityColor(task.priority)
 
-  const overdue = task.due_date && new Date(task.due_date) < new Date() && task.status !== "completed"
+  useEffect(() => { setTaskData(task) }, [task])
+  const canEditSubtasks = isAdmin || profile?.id === taskData.owner_id
+  const isOwner = profile?.id === taskData.owner_id
+  const doneCount = useMemo(() => subtasks.filter((item) => item.status === "done").length, [subtasks])
+  const allSubtasksDone = subtasks.length > 0 && doneCount === subtasks.length
+  const canSubmitForReview = isOwner && taskData.status === "in_progress" && (subtasks.length === 0 || allSubtasksDone)
+  const canApprove = isAdmin && taskData.status === "under_review"
+  const canHandover = isOwner && ["in_progress", "under_review"].includes(taskData.status) && taskData.task_followers?.some((item) => item.slot === 1)
+  const overdue = Boolean(taskData.due_date && new Date(`${taskData.due_date}T00:00:00`) < new Date(new Date().toDateString()) && taskData.status !== "completed")
 
-  async function loadSubtasks() {
+  const refreshTask = useCallback(async () => {
+    const updated = await getTask(taskData.id)
+    if (updated) {
+      setTaskData(updated)
+      setProgressDraft(updated.progress_percent)
+      setStatusDraft(updated.status)
+    }
+    return updated
+  }, [taskData.id])
+
+  const loadSubtasks = useCallback(async () => {
     setSubtasksLoading(true)
+    setSubtasksError(null)
     try {
-      const list = await listSubtasks(task.id)
-      setSubtasks(list)
-    } catch (e) {
-      console.error("Failed to load subtasks:", e)
+      const rows = await listSubtasks(taskData.id)
+      setSubtasks(rows)
+    } catch (error) {
+      setSubtasksError(error instanceof Error ? error.message : "We couldn't load the subtasks. Please try again.")
     } finally {
       setSubtasksLoading(false)
     }
+  }, [taskData.id])
+
+  useEffect(() => { void loadSubtasks() }, [loadSubtasks])
+
+  async function withBusy(action: () => Promise<void>) {
+    setBusy(true)
+    setActionError(null)
+    setSuccess(null)
+    try { await action() }
+    catch (error) { setActionError(error instanceof Error ? error.message : "The change could not be saved.") }
+    finally { setBusy(false) }
   }
 
-  async function handleStatusChange(e: React.FormEvent) {
-    e.preventDefault()
-    setBusy(true)
-    try {
-      await updateTaskStatus(task.id, newStatus as TaskStatus)
+  async function handleCreateSubtask(event: React.FormEvent) {
+    event.preventDefault()
+    await withBusy(async () => {
+      const created = await createSubtask(taskData.id, newSubtask.title, newSubtask.description || undefined, newSubtask.dueDate || undefined)
+      setSubtasks((previous) => [...previous, created])
+      setNewSubtask({ title: "", description: "", dueDate: "" })
+      setSuccess("Subtask added.")
+      await refreshTask()
+    })
+  }
+
+  async function handleSubtaskStatus(id: string, status: "todo" | "in_progress" | "done") {
+    await withBusy(async () => {
+      const updated = await updateSubtaskStatus(id, status)
+      setSubtasks((previous) => previous.map((item) => item.id === id ? updated : item))
+      setSuccess(status === "done" ? "Subtask completed." : "Subtask status updated.")
+      await refreshTask()
+    })
+  }
+
+  async function handleSaveSubtask(event: React.FormEvent) {
+    event.preventDefault()
+    if (!editingSubtask) return
+    await withBusy(async () => {
+      const updated = await updateSubtask(editingSubtask, subtaskDraft)
+      setSubtasks((previous) => previous.map((item) => item.id === editingSubtask ? updated : item))
+      setEditingSubtask(null)
+      setSuccess("Subtask updated.")
+    })
+  }
+
+  async function handleDeleteSubtask(id: string) {
+    if (!window.confirm("Delete this subtask? This cannot be undone.")) return
+    await withBusy(async () => {
+      await deleteSubtask(id)
+      setSubtasks((previous) => previous.filter((item) => item.id !== id))
+      setSuccess("Subtask deleted.")
+      await refreshTask()
+    })
+  }
+
+  async function handleStart() {
+    await withBusy(async () => {
+      const updated = await startTask(taskData.id)
+      setTaskData((previous) => ({ ...previous, ...updated }))
+      setSuccess("Task started.")
+    })
+  }
+
+  async function handleStatus(event: React.FormEvent) {
+    event.preventDefault()
+    await withBusy(async () => {
+      const updated = await updateTaskStatus(taskData.id, statusDraft)
+      setTaskData(updated)
       setEditingStatus(false)
-    } catch (e) {
-      alert(e instanceof Error ? e.message : "Failed to update status.")
-    } finally {
-      setBusy(false)
-    }
+      setSuccess("Task status updated.")
+    })
   }
 
-  async function handleProgressChange(e: React.FormEvent) {
-    e.preventDefault()
-    setBusy(true)
-    try {
-      await updateTaskProgress(task.id, newProgress)
+  async function handleProgress(event: React.FormEvent) {
+    event.preventDefault()
+    await withBusy(async () => {
+      const updated = await updateTaskProgress(taskData.id, progressDraft)
+      setTaskData(updated)
       setEditingProgress(false)
-    } catch (e) {
-      alert(e instanceof Error ? e.message : "Failed to update progress.")
-    } finally {
-      setBusy(false)
-    }
+      setSuccess("Progress updated.")
+    })
   }
 
-  async function handleCreateSubtask(e: React.FormEvent) {
-    e.preventDefault()
-    setBusy(true)
-    try {
-      await createSubtask(task.id, newSubtaskTitle, newSubtaskDesc || undefined, newSubtaskDueDate || undefined)
-      setNewSubtaskTitle("")
-      setNewSubtaskDesc("")
-      setNewSubtaskDueDate("")
-      await loadSubtasks()
-    } catch (e) {
-      alert(e instanceof Error ? e.message : "Failed to create subtask.")
-    } finally {
-      setBusy(false)
-    }
+  async function handleTaskStatus(status: TaskStatus, message: string) {
+    await withBusy(async () => {
+      const updated = await updateTaskStatus(taskData.id, status)
+      setTaskData(updated)
+      setSuccess(message)
+    })
   }
 
-  async function handleToggleSubtask(subtaskId: string, currentStatus: string) {
-    try {
-      const newStatus = currentStatus === "done" ? "todo" : "done"
-      await updateSubtaskStatus(subtaskId, newStatus)
-      await loadSubtasks()
-    } catch (e) {
-      alert(e instanceof Error ? e.message : "Failed to update subtask.")
-    }
-  }
-
-  async function handleDeleteSubtask(subtaskId: string) {
-    if (!window.confirm("Delete this subtask?")) return
-    try {
-      await deleteSubtask(subtaskId)
-      await loadSubtasks()
-    } catch (e) {
-      alert(e instanceof Error ? e.message : "Failed to delete subtask.")
-    }
-  }
-
-  async function handleSubmitForReview() {
-    setBusy(true)
-    try {
-      await updateTaskStatus(task.id, "under_review")
-      setBusy(false)
-    } catch (e) {
-      setBusy(false)
-      alert(e instanceof Error ? e.message : "Failed to submit for review.")
-    }
-  }
-
-  async function handleApprove() {
-    setBusy(true)
-    try {
-      await updateTaskStatus(task.id, "completed")
-      setBusy(false)
-    } catch (e) {
-      setBusy(false)
-      alert(e instanceof Error ? e.message : "Failed to approve task.")
-    }
-  }
-
-  async function handleReturn() {
-    const reason = window.confirm("Return this task for revision? This will set status back to In Progress.")
-    if (!reason) return
-    setBusy(true)
-    try {
-      await updateTaskStatus(task.id, "in_progress")
-      setBusy(false)
-    } catch (e) {
-      setBusy(false)
-      alert(e instanceof Error ? e.message : "Failed to return task.")
-    }
-  }
-
-  async function handleRequestHandover(e: React.FormEvent) {
-    e.preventDefault()
-    setBusy(true)
-    try {
-      // Get the primary partner (slot 1)
-      const primaryPartner = task.task_followers?.find((f) => f.slot === 1)
-      if (!primaryPartner?.profiles?.id) {
-        alert("No primary partner assigned to this task.")
-        return
-      }
-      await createHandoverRequest({
-        taskId: task.id,
-        toUserId: primaryPartner.profiles.id,
-        reason: handoverReason,
-        workCompleted: handoverWorkCompleted || undefined,
-        remainingWork: handoverRemainingWork || undefined,
-        notes: handoverNotes || undefined,
-      })
-      setShowingHandoverForm(false)
-      setHandoverReason("")
-      setHandoverWorkCompleted("")
-      setHandoverRemainingWork("")
-      setHandoverNotes("")
-    } catch (err) {
-      alert(err instanceof Error ? err.message : "Failed to request handover.")
-    } finally {
-      setBusy(false)
-    }
-  }
-
-  async function handleCreateUpdateNote(e: React.FormEvent) {
-    e.preventDefault()
+  async function handleAddUpdate(event: React.FormEvent) {
+    event.preventDefault()
     if (!newUpdateNote.trim()) return
-    setBusy(true)
-    try {
-      await createTaskUpdate(task.id, newUpdateNote)
+    await withBusy(async () => {
+      const update = await createTaskUpdate(taskData.id, newUpdateNote)
+      setTaskData((previous) => ({ ...previous, task_updates: [{ ...update, profiles: update.author }, ...(previous.task_updates ?? [])] }))
       setNewUpdateNote("")
-    } catch (err) {
-      alert(err instanceof Error ? err.message : "Failed to add update.")
-    } finally {
-      setBusy(false)
-    }
+      setSuccess("Progress update added.")
+      toast("Progress update added.")
+    })
   }
+
+  async function handleHandover(event: React.FormEvent) {
+    event.preventDefault()
+    const partner = taskData.task_followers?.find((item) => item.slot === 1)?.profiles
+    if (!partner) { setActionError("No primary partner is assigned to this task."); return }
+    await withBusy(async () => {
+      await createHandoverRequest({ taskId: taskData.id, toUserId: partner.id, reason: handoverReason, workCompleted: handoverCompleted || undefined, remainingWork: handoverRemaining || undefined, notes: handoverNotes || undefined })
+      setHandoverReason("")
+      setHandoverCompleted("")
+      setHandoverRemaining("")
+      setHandoverNotes("")
+      setShowHandover(false)
+      setSuccess("Handover requested.")
+    })
+  }
+
+  const progress = Math.max(0, Math.min(100, taskData.progress_percent))
 
   return (
-    <div className="max-w-3xl space-y-6">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
-        <Link href="/tasks" className="text-sm text-primary hover:underline">
-          ← Back to tasks
-        </Link>
-        {canEdit && (
-          <button
-            type="button"
-            className="btn-secondary"
-            onClick={() => setEditingStatus(true)}
-            disabled={busy}
-          >
-            Change Status
-          </button>
-        )}
-        {canEdit && (
-          <Link href={`/tasks/${task.id}/edit`} className="btn-secondary">
-            Edit Task
-          </Link>
-        )}
-        {canRequestHandover && (
-          <button
-            type="button"
-            className="btn-secondary"
-            onClick={() => setShowingHandoverForm(!showingHandoverForm)}
-            disabled={busy}
-          >
-            {showingHandoverForm ? "Cancel Handover" : "Request Handover"}
-          </button>
-        )}
-        {canSubmitForReview && (
-          <button
-            type="button"
-            className="btn-primary"
-            onClick={handleSubmitForReview}
-            disabled={busy}
-          >
-            Submit for Review
-          </button>
-        )}
-        {canApproveOrReturn && (
-          <div className="flex gap-2">
-            <button
-              type="button"
-              className="btn-primary"
-              onClick={handleApprove}
-              disabled={busy}
-            >
-              Approve
-            </button>
-            <button
-              type="button"
-              className="btn-secondary"
-              onClick={handleReturn}
-              disabled={busy}
-            >
-              Return
-            </button>
-          </div>
-        )}
+    <div className="max-w-4xl space-y-6">
+      <div className="flex flex-wrap items-center gap-2">
+        <Link href="/tasks" className="btn-secondary min-h-11">← Back to tasks</Link>
+        {isAdmin && <button type="button" className="btn-secondary min-h-11" onClick={() => setEditingStatus((value) => !value)}>Change Status</button>}
+        {isAdmin && <Link href={`/tasks/${taskData.id}/edit`} className="btn-secondary min-h-11">Edit Task</Link>}
+        {(isOwner || isAdmin) && taskData.status === "todo" && <button type="button" className="btn-primary min-h-11" onClick={() => void handleStart()} disabled={busy}>Start task</button>}
+        {canSubmitForReview && <button type="button" className="btn-primary min-h-11 text-base" onClick={() => void handleTaskStatus("under_review", "Task submitted for review.")} disabled={busy}>Submit for review</button>}
+        {canApprove && <button type="button" className="btn-primary min-h-11" onClick={() => void handleTaskStatus("completed", "Task approved.")} disabled={busy}>Approve</button>}
+        {canApprove && <button type="button" className="btn-secondary min-h-11" onClick={() => void handleTaskStatus("in_progress", "Task returned to In Progress.")} disabled={busy}>Return</button>}
+        {canHandover && <button type="button" className="btn-secondary min-h-11" onClick={() => setShowHandover((value) => !value)}>{showHandover ? "Cancel handover" : "Request handover"}</button>}
       </div>
 
-      <div className="flex flex-col sm:flex-row gap-6">
-        <div className="flex-1">
-          <h1 className="text-2xl font-bold text-ink mb-2">{task.title}</h1>
-          {task.expected_deliverable && (
-            <p className="text-lg text-muted line-clamp-2">{task.expected_deliverable}</p>
-          )}
-          {task.description && (
-            <div className="mt-4">
-              <h4 className="text-sm font-semibold text-ink mb-1">Description</h4>
-              <p className="text-muted">{task.description}</p>
-            </div>
-          )}
+      <header className="space-y-3">
+        <div className="flex flex-wrap gap-2">
+          <span className={`border px-2 py-1 text-xs font-medium ${statusColor(taskData.status)}`}>{statusLabel(taskData.status)}</span>
+          <span className={`border px-2 py-1 text-xs font-medium ${priorityColor(taskData.priority)}`}>{priorityLabel(taskData.priority)}</span>
+          {overdue && <span className="border border-danger px-2 py-1 text-xs font-medium text-danger">Overdue</span>}
         </div>
-
-        <div className="flex flex-col gap-4">
-          <div className="flex items-center gap-2">
-            <span className={`px-2 py-0.5 rounded text-xs font-medium border ${statusClass}`}>
-              {statusLabel(task.status)}
-            </span>
-            <span className={`px-2 py-0.5 rounded text-xs font-medium border ${priorityClass}`}>
-              {priorityLabel(task.priority)}
-            </span>
-            {overdue && (
-              <span className="px-2 py-0.5 rounded text-xs font-medium border-danger text-danger">
-                Overdue
-              </span>
-            )}
+        <h1 className="break-words text-2xl font-bold sm:text-3xl">{taskData.title}</h1>
+        <p className="text-lg text-muted">{taskData.expected_deliverable}</p>
+        {taskData.description && <p className="whitespace-pre-wrap text-ink">{taskData.description}</p>}
+        <div className="max-w-xl space-y-2">
+          <div className="flex justify-between gap-3 text-sm"><span>Progress</span><span>{progress}%</span></div>
+          <div className="h-3 overflow-hidden border border-line bg-raised" role="progressbar" aria-label="Task progress" aria-valuemin={0} aria-valuemax={100} aria-valuenow={progress}>
+            <div className="h-full bg-brand-blue transition-[width]" style={{ width: `${progress}%` }} />
           </div>
-          <div className="flex items-center gap-2 text-sm">
-            <span className="font-medium text-ink">Progress:</span>
-            <span className="font-mono">{task.progress_percent}%</span>
-          </div>
+          {subtasks.length === 0 && (isOwner || isAdmin) && <button type="button" className="text-sm font-medium text-info underline" onClick={() => { setProgressDraft(progress); setEditingProgress((value) => !value) }}>Edit progress</button>}
         </div>
-      </div>
+      </header>
 
-      {/* Status edit form */}
-      {editingStatus && (
-        <div className="bg-surface border-2 border-line rounded-lg p-4">
-          <form onSubmit={handleStatusChange} className="space-y-3">
-            <label className="text-sm font-medium text-ink block mb-1">New status</label>
-            <select
-              value={newStatus}
-              onChange={(e) => setNewStatus(e.target.value)}
-              className="w-full field"
-            >
-              <option value="todo">To Do</option>
-              <option value="in_progress">In Progress</option>
-              <option value="under_review">Under Review</option>
-              <option value="completed">Completed</option>
-              <option value="blocked">Blocked</option>
-            </select>
-            <div className="flex gap-2">
-              <button type="submit" className="btn-primary" disabled={busy}>
-                {busy ? "Saving…" : "Save"}
-              </button>
-              <button type="button" className="btn-secondary" onClick={() => setEditingStatus(false)} disabled={busy}>
-                Cancel
-              </button>
-            </div>
-          </form>
-        </div>
-      )}
+      {actionError && <p role="alert" className="border-2 border-danger bg-danger/10 p-3 text-sm text-danger">{actionError}</p>}
+      {success && <p role="status" className="border-2 border-success bg-success/10 p-3 text-sm text-success">{success}</p>}
 
-      {/* Progress edit form */}
-      {editingProgress && (
-        <div className="bg-surface border-2 border-line rounded-lg p-4">
-          <form onSubmit={handleProgressChange} className="space-y-3">
-            <label className="text-sm font-medium text-ink block mb-1">Progress percentage</label>
-            <input
-              type="number"
-              value={newProgress}
-              min={0}
-              max={100}
-              step={1}
-              onChange={(e) => setNewProgress(parseInt(e.target.value) || 0)}
-              className="w-32 field"
-            />
-            <div className="flex gap-2">
-              <button type="submit" className="btn-primary" disabled={busy}>
-                {busy ? "Saving…" : "Save"}
-              </button>
-              <button type="button" className="btn-secondary" onClick={() => setEditingProgress(false)} disabled={busy}>
-                Cancel
-              </button>
-            </div>
-          </form>
-        </div>
-      )}
+      {editingStatus && isAdmin && <form onSubmit={handleStatus} className="space-y-3 border-2 border-line bg-surface p-4">
+        <label className="block text-sm font-medium">New status
+          <select value={statusDraft} onChange={(event) => setStatusDraft(event.target.value as TaskStatus)} className="field mt-1">
+            <option value="todo">To Do</option><option value="in_progress">In Progress</option><option value="under_review">Under Review</option><option value="completed">Completed</option><option value="blocked">Blocked</option>
+          </select>
+        </label>
+        <div className="flex gap-2"><button className="btn-primary" disabled={busy}>Save status</button><button type="button" className="btn-secondary" onClick={() => setEditingStatus(false)}>Cancel</button></div>
+      </form>}
+      {editingProgress && subtasks.length === 0 && <form onSubmit={handleProgress} className="flex flex-wrap items-end gap-3 border-2 border-line bg-surface p-4">
+        <label className="text-sm font-medium">Progress (%)<input type="number" min={0} max={100} value={progressDraft} onChange={(event) => setProgressDraft(Number(event.target.value))} className="field mt-1 w-32" /></label>
+        <button className="btn-primary" disabled={busy}>Save progress</button><button type="button" className="btn-secondary" onClick={() => setEditingProgress(false)}>Cancel</button>
+      </form>}
 
-      {/* Task info */}
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-        <div className="bg-surface border-2 border-line rounded-lg p-4">
-          <h4 className="text-sm font-semibold text-ink mb-2">Owner</h4>
-          <p className="text-sm">{task.owner ? getDisplayName(task.owner) : "—"}</p>
-          {task.owner?.email && <p className="text-xs text-muted">{task.owner.email}</p>}
-        </div>
+      <section className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3" aria-label="Task details">
+        <div className="border-2 border-line bg-surface p-4"><h2 className="text-sm font-semibold">Owner</h2><p className="mt-1">{taskData.owner?.display_name || taskData.owner?.full_name || "—"}</p></div>
+        <div className="border-2 border-line bg-surface p-4"><h2 className="text-sm font-semibold">Follow-up partners</h2>{taskData.task_followers?.length ? taskData.task_followers.map((item) => <p key={item.id} className="mt-1 text-sm"><span className="font-medium text-info">Partner {item.slot}:</span> {item.profiles?.display_name || item.profiles?.full_name || "Unknown"}</p>) : <p className="mt-1 text-sm text-muted">None assigned</p>}</div>
+        <div className="border-2 border-line bg-surface p-4"><h2 className="text-sm font-semibold">Dates</h2><p className="mt-1 text-sm">Start: {taskData.start_date ?? "—"}</p><p className="text-sm">Due: {taskData.due_date ?? "—"}</p></div>
+      </section>
 
-        <div className="bg-surface border-2 border-line rounded-lg p-4">
-          <h4 className="text-sm font-semibold text-ink mb-2">Follow-up Partners</h4>
-          {task.task_followers && task.task_followers.length > 0 ? (
-            task.task_followers.map((f) => (
-              <div key={f.id} className="flex items-center gap-2 text-sm">
-                <span className={`text-xs font-bold ${f.slot === 1 ? "text-info" : "text-muted"}`}>
-                  Partner {f.slot}
-                </span>
-                <span>{f.profiles ? getDisplayName(f.profiles) : "Unknown"}</span>
-              </div>
-            ))
-          ) : (
-            <p className="text-xs text-muted">No partners assigned.</p>
-          )}
+      <section className="space-y-4 border-2 border-line bg-surface p-4 sm:p-5" aria-labelledby="subtasks-heading">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div><h2 id="subtasks-heading" className="text-lg font-semibold">Subtasks</h2><p className="text-sm text-muted">{doneCount} of {subtasks.length} done</p></div>
+          {canEditSubtasks && <button type="button" className="btn-secondary min-h-11" onClick={() => setShowSubtaskForm((value) => !value)} disabled={subtasks.length >= 50}>{showSubtaskForm ? "Cancel" : "Add subtask"}</button>}
         </div>
+        <div className="h-3 overflow-hidden border border-line bg-raised" role="progressbar" aria-label="Subtask completion" aria-valuemin={0} aria-valuemax={subtasks.length || 1} aria-valuenow={doneCount}>
+          <div className="h-full bg-success transition-[width]" style={{ width: `${subtasks.length ? (doneCount / subtasks.length) * 100 : 0}%` }} />
+        </div>
+        {subtasks.length >= 50 && <p className="text-sm text-muted">This task has reached the 50-subtask limit.</p>}
+        {subtasksLoading ? <p className="text-sm text-muted">Loading subtasks…</p> : subtasksError ? <div role="alert" className="space-y-3"><p className="text-sm text-danger">Unable to load the subtasks. {subtasksError}</p><button type="button" className="btn-secondary min-h-11" onClick={() => void loadSubtasks()}>Retry</button></div> : subtasks.length === 0 ? <p className="text-sm text-muted">No subtasks yet.</p> : <ul className="space-y-3">{subtasks.map((item) => <li key={item.id} className="border border-line p-3">
+          {editingSubtask === item.id ? <form onSubmit={handleSaveSubtask} className="space-y-3">
+            <TextField label="Subtask title" value={subtaskDraft.title} onChange={(event) => setSubtaskDraft({ ...subtaskDraft, title: event.target.value })} required maxLength={200} />
+            <TextArea label="Short description (optional)" value={subtaskDraft.description} onChange={(event) => setSubtaskDraft({ ...subtaskDraft, description: event.target.value })} maxLength={500} rows={2} />
+            <TextField label="Due date (optional)" type="date" value={subtaskDraft.dueDate} onChange={(event) => setSubtaskDraft({ ...subtaskDraft, dueDate: event.target.value })} />
+            <div className="flex gap-2"><button className="btn-primary min-h-11" disabled={busy}>Save subtask</button><button type="button" className="btn-secondary min-h-11" onClick={() => setEditingSubtask(null)}>Cancel</button></div>
+          </form> : <div className="flex flex-wrap items-start gap-3">
+            {canEditSubtasks && <button type="button" className="min-h-11 min-w-11 border-2 border-line text-sm" aria-label={item.status === "done" ? `Reopen ${item.title}` : `Mark ${item.title} done`} aria-pressed={item.status === "done"} onClick={() => void handleSubtaskStatus(item.id, item.status === "done" ? "todo" : "done")} disabled={busy}>{item.status === "done" ? "✓" : "○"}</button>}
+            <div className="min-w-0 flex-1"><p className={item.status === "done" ? "font-medium text-muted line-through" : "font-medium"}>{item.title}</p>{item.description && <p className="mt-1 whitespace-pre-wrap text-sm text-muted">{item.description}</p>}<div className="mt-2 flex flex-wrap items-center gap-3 text-xs text-muted"><span>Status: {item.status === "in_progress" ? "In Progress" : item.status === "done" ? "Done" : "To Do"}</span>{item.due_date && <span>Due {item.due_date}</span>}</div></div>
+            {canEditSubtasks && <label className="text-xs text-muted">Status<select value={item.status} onChange={(event) => void handleSubtaskStatus(item.id, event.target.value as Subtask["status"])} className="field mt-1 min-h-11"><option value="todo">To Do</option><option value="in_progress">In Progress</option><option value="done">Done</option></select></label>}
+            {canEditSubtasks && <div className="flex gap-2"><button type="button" className="btn-secondary min-h-11 px-3" onClick={() => { setEditingSubtask(item.id); setSubtaskDraft({ title: item.title, description: item.description ?? "", dueDate: item.due_date ?? "" }) }}>Edit</button><button type="button" className="btn-secondary min-h-11 px-3 text-danger" onClick={() => void handleDeleteSubtask(item.id)}>Delete</button></div>}
+          </div>}
+        </li>)}</ul>}
+        {canEditSubtasks && showSubtaskForm && subtasks.length < 50 && <form onSubmit={handleCreateSubtask} className="space-y-3 border-t-2 border-line pt-4">
+          <TextField label="Subtask title" value={newSubtask.title} onChange={(event) => setNewSubtask({ ...newSubtask, title: event.target.value })} required maxLength={200} />
+          <TextArea label="Short description (optional)" value={newSubtask.description} onChange={(event) => setNewSubtask({ ...newSubtask, description: event.target.value })} maxLength={500} rows={2} />
+          <TextField label="Due date (optional)" type="date" value={newSubtask.dueDate} onChange={(event) => setNewSubtask({ ...newSubtask, dueDate: event.target.value })} />
+          <button className="btn-primary min-h-11" disabled={busy || !newSubtask.title.trim()}>Add subtask</button>
+        </form>}
+        {actionError && <p role="alert" className="text-sm text-danger">{actionError}</p>}{success && <p role="status" className="text-sm text-success">{success}</p>}
+      </section>
 
-        <div className="bg-surface border-2 border-line rounded-lg p-4">
-          <h4 className="text-sm font-semibold text-ink mb-2">Dates</h4>
-          <p className="text-sm">Due: {task.due_date ?? "—"}</p>
-          <p className="text-sm">Start: {task.start_date ?? "—"}</p>
-        </div>
-      </div>
+      {showHandover && canHandover && <section className="space-y-3 border-2 border-line bg-surface p-4"><h2 className="text-lg font-semibold">Request handover</h2><form onSubmit={handleHandover} className="space-y-3"><TextArea label="Reason for handover" value={handoverReason} onChange={(event) => setHandoverReason(event.target.value)} required maxLength={2000} /><div className="grid gap-3 sm:grid-cols-2"><TextArea label="Work completed" value={handoverCompleted} onChange={(event) => setHandoverCompleted(event.target.value)} rows={2} /><TextArea label="Remaining work" value={handoverRemaining} onChange={(event) => setHandoverRemaining(event.target.value)} rows={2} /></div><TextArea label="Additional notes" value={handoverNotes} onChange={(event) => setHandoverNotes(event.target.value)} rows={2} /><button className="btn-primary min-h-11" disabled={busy || !handoverReason.trim()}>Request handover</button></form></section>}
 
-      {/* Subtasks */}
-        <div className="border-2 border-line rounded-lg p-4">
-        <div className="flex items-center justify-between mb-3">
-          <h4 className="text-sm font-semibold text-ink">Subtasks</h4>
-          {canEdit && (
-            <button type="button" className="text-xs text-primary hover:underline" onClick={() => setEditingStatus(false)}>Add</button>
-          )}
-        </div>
-        {subtasksLoading ? (
-          <p className="text-sm text-muted">Loading subtasks…</p>
-        ) : subtasks.length === 0 ? (
-          <div className="flex flex-col gap-2">
-            <p className="text-sm text-muted">No subtasks yet.</p>
-            {canEdit && (
-              <form onSubmit={handleCreateSubtask} className="space-y-2">
-                <TextField
-                  label="Subtask title"
-                  value={newSubtaskTitle}
-                  onChange={(e) => setNewSubtaskTitle(e.target.value)}
-                  required
-                  maxLength={200}
-                />
-                <button type="submit" className="btn-primary" disabled={busy || !newSubtaskTitle.trim()}>
-                  Add Subtask
-                </button>
-              </form>
-            )}
-          </div>
-        ) : (
-          <div className="space-y-2">
-            {subtasks.map((s) => (
-              <div key={s.id} className="flex items-center gap-3 p-2 rounded border border-line bg-surface">
-                <select
-                  value={s.status}
-                  onChange={() => handleToggleSubtask(s.id, s.status)}
-                  className="rounded border p-1 text-xs"
-                >
-                  <option value="todo">Todo</option>
-                  <option value="in_progress">In Progress</option>
-                  <option value="done">Done</option>
-                </select>
-                <span className={`flex-1 ${s.status === "done" ? "line-through text-muted" : ""}`}>
-                  {s.title}
-                </span>
-                {canEdit && (
-                  <button
-                    type="button"
-                    onClick={() => handleDeleteSubtask(s.id)}
-                    className="text-xs text-danger hover:text-red-700"
-                  >
-                    Delete
-                  </button>
-        )}
-        {canRequestHandover && showingHandoverForm && (
-          <div className="bg-surface border-2 border-line rounded-lg p-4">
-            <h4 className="text-sm font-semibold text-ink mb-3">Request Handover</h4>
-            <form onSubmit={handleRequestHandover} className="space-y-3">
-              <div>
-                <label className="block text-xs font-semibold text-ink mb-1">Reason for handover</label>
-                <textarea
-                  value={handoverReason}
-                  onChange={(e) => setHandoverReason(e.target.value)}
-                  rows={3}
-                  className="field"
-                  placeholder="Why are you handing over this task?"
-                  required
-                />
-              </div>
-              <div className="grid gap-3 sm:grid-cols-2">
-                <div>
-                  <label className="block text-xs font-semibold text-ink mb-1">Work completed</label>
-                  <textarea
-                    value={handoverWorkCompleted}
-                    onChange={(e) => setHandoverWorkCompleted(e.target.value)}
-                    rows={2}
-                    className="field"
-                    placeholder="What has been completed so far?"
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-semibold text-ink mb-1">Remaining work</label>
-                  <textarea
-                    value={handoverRemainingWork}
-                    onChange={(e) => setHandoverRemainingWork(e.target.value)}
-                    rows={2}
-                    className="field"
-                    placeholder="What still needs to be done?"
-                  />
-                </div>
-              </div>
-              <div>
-                <label className="block text-xs font-semibold text-ink mb-1">Additional notes</label>
-                <textarea
-                  value={handoverNotes}
-                  onChange={(e) => setHandoverNotes(e.target.value)}
-                  rows={2}
-                  className="field"
-                  placeholder="Any additional context for the receiving partner?"
-                />
-              </div>
-              <div className="flex gap-2">
-                <button
-                  type="submit"
-                  className="btn-primary"
-                  disabled={busy || !handoverReason.trim()}
-                >
-                  Request Handover
-                </button>
-                <button
-                  type="button"
-                  className="btn-secondary"
-                  onClick={() => setShowingHandoverForm(false)}
-                >
-                  Cancel
-                </button>
-              </div>
-            </form>
-          </div>
-        )}
-      </div>
-            ))}
-          </div>
-        )}
-      </div>
-
-      {/* Progress Updates */}
-      <div className="border-2 border-line rounded-lg p-4">
-        <h4 className="text-sm font-semibold text-ink mb-2">Progress Updates</h4>
-        <div className="space-y-3">
-          {task.task_updates && task.task_updates.length > 0 ? (
-            task.task_updates.map((u) => (
-              <div key={u.id} className="p-3 rounded-md bg-muted/50 border border-muted/30">
-                <div className="flex justify-between items-start mb-1">
-                  <span className="text-xs font-semibold">{u.profiles ? getDisplayName(u.profiles) : "Unknown"}</span>
-                  <span className="text-xs text-muted">{new Date(u.created_at).toLocaleDateString()}</span>
-                </div>
-                <p className="text-sm">{u.note}</p>
-              </div>
-            ))
-          ) : (
-            <p className="text-sm text-muted">No progress updates yet.</p>
-          )}
-        </div>
-        {canEdit && (
-          <div className="mt-4">
-            <form onSubmit={handleCreateUpdateNote} className="space-y-2">
-              <TextArea
-                label="Progress note"
-                value={newUpdateNote}
-                onChange={(e) => setNewUpdateNote(e.target.value)}
-                rows={2}
-                placeholder="Describe what progress was made..."
-              />
-              <button type="submit" className="btn-primary" disabled={busy || !newUpdateNote.trim()}>
-                Add Update
-              </button>
-            </form>
-          </div>
-        )}
-      </div>
+      <section className="space-y-4 border-2 border-line bg-surface p-4 sm:p-5" aria-labelledby="updates-heading">
+        <h2 id="updates-heading" className="text-lg font-semibold">Progress Updates</h2>
+        {taskData.task_updates?.length ? <div className="space-y-3">{taskData.task_updates.map((update) => <article key={update.id} className="border border-line bg-page p-3"><div className="flex flex-wrap justify-between gap-2 text-xs text-muted"><span className="font-semibold text-ink">{update.profiles?.display_name || update.profiles?.full_name || "Team member"}</span><time dateTime={update.created_at}>{new Date(update.created_at).toLocaleString()}</time></div><p className="mt-2 whitespace-pre-wrap text-sm">{update.note}</p></article>)}</div> : <p className="text-sm text-muted">No progress updates yet.</p>}
+        <form onSubmit={handleAddUpdate} className="space-y-3 border-t-2 border-line pt-4"><TextArea label="Progress note" value={newUpdateNote} onChange={(event) => setNewUpdateNote(event.target.value)} rows={3} maxLength={2000} placeholder="Describe what progress was made…" /><button type="submit" className="btn-primary min-h-11" disabled={busy || !newUpdateNote.trim()}>Add Update</button></form>
+      </section>
     </div>
   )
 }

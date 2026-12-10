@@ -19,7 +19,7 @@ export function Modal({ title, onClose, children }: { title: string; onClose: ()
       onClick={(e) => {
         if (e.target === ref.current) onClose()
       }}
-      className="m-auto w-[min(92vw,560px)] border-2 border-ink bg-page p-0 text-ink backdrop:bg-black/70"
+      className="m-auto w-[min(92vw,560px)] border-2 border-ink bg-page p-0 text-ink"
     >
       <div className="flex items-center justify-between border-b-2 border-line px-5 py-4">
         <h2 className="text-lg">{title}</h2>

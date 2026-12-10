@@ -7,8 +7,7 @@ import Link from "next/link";
 import { ProtectedPage } from "@/components/ProtectedPage";
 import { PageHeader } from "@/components/common/PageHeader";
 import { TaskCard } from "@/components/common/TaskCard";
-import { listTasks } from "@/services/taskService";
-import { updateTaskStatus } from "@/services/taskService";
+import { listTasks, startTask, updateTaskStatus } from "@/services/taskService";
 import { useAuth } from "@/features/auth/AuthProvider";
 import { ToastContext } from "@/components/common/Toast";
 import type { TaskWithDetails } from "@/services/taskService";
@@ -64,10 +63,12 @@ export default function TaskBoard() {
   };
 
   const handleDrop = async (targetStatus: TaskStatus, taskId: string) => {
+    const moving = tasks.find((task) => task.id === taskId);
     if (taskId === draggingId || targetStatus === draggingStatus(draggingId, tasks)) return;
     setBusyTaskId(taskId);
     try {
-      await updateTaskStatus(taskId, targetStatus);
+      if (!isAdmin && moving?.status === "todo" && targetStatus === "in_progress") await startTask(taskId);
+      else await updateTaskStatus(taskId, targetStatus);
       toast("Task status updated.");
       await loadTasks();
     } catch (e) {
@@ -98,11 +99,11 @@ export default function TaskBoard() {
       </div>
       {loading && <p className="text-sm text-muted">Loading tasks…</p>}
       {!loading && (
-        <div className="flex flex-col lg:flex-row gap-4 h-[calc(100vh-200px)] overflow-hidden">
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:h-[calc(100vh-200px)] xl:grid-cols-5 xl:overflow-hidden">
           {columns.map((col) => (
             <div
               key={col.id}
-              className="flex-1 min-w-[280px] flex flex-col border-2 border-line rounded-lg bg-surface"
+              className="flex min-h-64 min-w-0 flex-col border-2 border-line bg-surface xl:min-h-0"
             >
               <div className="flex items-center justify-between px-4 py-3 border-b-2 border-line">
                 <h3 className="text-base font-bold text-ink">{col.label}</h3>

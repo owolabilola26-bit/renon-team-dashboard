@@ -3,12 +3,12 @@
 /** Status badge color mapping matching the RENON brand. */
 export function statusColor(status: string) {
   switch (status) {
-    case "completed": return "bg-success/10 text-success border-success"
-    case "in_progress": return "bg-info/10 text-info border-info"
-    case "under_review": return "bg-accent/10 text-on-accent border-accent"
-    case "blocked": return "bg-danger/10 text-danger border-danger"
+    case "completed": return "chip-status-completed"
+    case "in_progress": return "chip-status-in-progress"
+    case "under_review": return "chip-status-under-review"
+    case "blocked": return "chip-status-blocked"
     case "todo":
-    default: return "bg-muted/10 text-muted border-line"
+    default: return "chip-status-todo"
   }
 }
 
@@ -27,11 +27,11 @@ export function statusLabel(status: string): string {
 /** Priority badge color mapping. */
 export function priorityColor(priority: string) {
   switch (priority) {
-    case "urgent": return "bg-danger/10 text-danger border-danger"
-    case "high": return "bg-accent/10 text-info border-accent"
-    case "medium": return "bg-muted/10 text-muted border-line"
-    case "low": return "bg-success/10 text-success border-success"
-    default: return "bg-muted/10 text-muted border-line"
+    case "urgent": return "chip-priority-urgent"
+    case "high": return "chip-priority-high"
+    case "medium": return "chip-priority-medium"
+    case "low": return "chip-priority-low"
+    default: return "chip-priority-unknown"
   }
 }
 

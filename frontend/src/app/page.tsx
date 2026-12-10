@@ -63,7 +63,7 @@ function TaskSummaryLink({ task }: { task: TaskWithDetails }) {
     >
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0 flex-1">
-          <h3 className="truncate font-semibold text-ink">{task.title}</h3>
+          <h3 className="break-words font-semibold text-ink">{task.title}</h3>
           <p className="mt-1 text-sm text-muted">Due: {task.due_date ? formatDate(task.due_date) : "No deadline"}</p>
         </div>
         <div className="flex flex-wrap gap-2">
@@ -80,7 +80,7 @@ function TaskSummaryLink({ task }: { task: TaskWithDetails }) {
           aria-valuemax={100}
           aria-valuenow={task.progress_percent}
         >
-          <div className="h-full bg-info" style={{ width: `${Math.max(0, Math.min(100, task.progress_percent))}%` }} />
+          <div className="h-full bg-brand-blue" style={{ width: `${Math.max(0, Math.min(100, task.progress_percent))}%` }} />
         </div>
         <span className="text-xs text-muted">{task.progress_percent}%</span>
       </div>
@@ -92,7 +92,7 @@ function GoalSummaryLink({ goal, progress }: { goal: MonthlyGoal; progress?: Goa
   const percent = Math.max(0, Math.min(100, progress?.percent ?? 0));
   return (
     <Link
-      href="/goals"
+      href={`/goals/${goal.id}`}
       className="block rounded-sm border-2 border-line bg-surface p-4 transition-colors hover:border-ink hover:bg-raised focus-visible:outline-offset-4"
       aria-label={`${goal.title}, view monthly goals`}
     >
@@ -101,7 +101,7 @@ function GoalSummaryLink({ goal, progress }: { goal: MonthlyGoal; progress?: Goa
           <h3 className="font-semibold text-ink">{goal.title}</h3>
           <p className="mt-1 text-sm text-muted">{goal.expected_outcome}</p>
         </div>
-        <span className="border border-info bg-info/10 px-2 py-0.5 text-xs font-medium text-info">Active</span>
+        <span className={`border px-2 py-0.5 text-xs font-medium ${goal.status === "completed" ? "chip-status-completed" : goal.status === "archived" ? "chip-status-todo" : "chip-status-in-progress"}`}>{goal.status === "completed" ? "Completed" : goal.status === "archived" ? "Archived" : "Active"}</span>
       </div>
       <div className="mt-3 flex items-center justify-between gap-3 text-xs text-muted">
         <span>Deadline: {goal.deadline ? formatDate(goal.deadline) : "No deadline"}</span>

@@ -9,6 +9,7 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint .",
+    "test:permissions": "node --test tests/task-permissions.test.mjs",
     "prepreview": "npm run cf-typegen",
     "preview": "opennextjs-cloudflare build && opennextjs-cloudflare preview",
     "predeploy": "npm run cf-typegen",

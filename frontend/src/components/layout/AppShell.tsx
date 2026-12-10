@@ -38,36 +38,38 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
   return (
     <ToastProvider>
-      <div className="min-h-dvh lg:flex">
-        <aside className="app-sidebar hidden w-64 shrink-0 border-r-2 border-line bg-surface lg:fixed lg:inset-y-0 lg:block">
+      <div className="app-frame min-h-dvh">
+        <aside className="app-sidebar fixed inset-y-0 left-0 z-20 w-16 border-r-2 border-line bg-surface lg:w-64">
           <Sidebar collapsed={collapsed} onToggleCollapse={toggleCollapsed} />
         </aside>
 
-        <div className="flex items-center justify-between border-b-2 border-line bg-surface px-4 py-3 lg:hidden">
-          <SymbolMark className="h-5" />
-          <button type="button" onClick={() => setOpen(true)} className="btn-secondary px-3" aria-label="Open menu" aria-expanded={open}>
-            <Menu size={18} aria-hidden />
-          </button>
+        <div className="app-main-shell min-w-0 lg:ml-64">
+          <div className="flex items-center justify-between border-b-2 border-line bg-surface px-3 py-2 sm:px-4 lg:hidden">
+            <SymbolMark className="h-5" />
+            <div className="flex items-center gap-1 sm:gap-2">
+              <ThemeToggle className="theme-toggle-mobile" />
+              <button type="button" onClick={() => setOpen(true)} className="btn-secondary min-w-11 px-2" aria-label="Open expanded menu" aria-expanded={open}>
+                <Menu size={18} aria-hidden />
+              </button>
+            </div>
+          </div>
+
+          {open && (
+            <div className="fixed inset-0 z-40 lg:hidden">
+              <button type="button" className="sidebar-drawer-backdrop absolute inset-0" onClick={() => setOpen(false)} aria-label="Close menu" />
+              <aside className="sidebar-drawer absolute inset-y-0 left-0 h-dvh w-72 max-w-[85vw] border-r-2 border-line bg-surface">
+                <Sidebar onNavigate={() => setOpen(false)} />
+              </aside>
+            </div>
+          )}
+
+          <main className="app-main min-w-0">
+            <div className="mx-auto max-w-6xl px-4 py-6 sm:px-8 sm:py-10">
+              {children}
+            </div>
+          </main>
         </div>
 
-        {open && (
-          <div className="fixed inset-0 z-40 lg:hidden">
-            <button type="button" className="sidebar-drawer-backdrop absolute inset-0 bg-black/70" onClick={() => setOpen(false)} aria-label="Close menu" />
-            <aside className="sidebar-drawer absolute inset-y-0 left-0 h-dvh w-72 max-w-[85vw] border-r-2 border-line bg-surface">
-              <Sidebar onNavigate={() => setOpen(false)} />
-            </aside>
-          </div>
-        )}
-
-        <main className="app-main min-w-0 flex-1 lg:pl-64">
-          <div className="mx-auto max-w-6xl px-4 py-8 sm:px-8 sm:py-10">
-            {children}
-          </div>
-        </main>
-
-        <div className="fixed top-4 right-4 z-50">
-          <ThemeToggle className="flex-shrink-0" />
-        </div>
       </div>
     </ToastProvider>
   );

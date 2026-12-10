@@ -4,40 +4,90 @@
 
 /* Pixeloid Sans is optional; headings use the Poppins fallback until its licensed files are added. */
 
-/* ---------- Colour tokens (Renon brand: Neon Yellow #FAEC21, Black #000000, Gamma Blue #10B6DE) ----------
-   Values are "R G B" so Tailwind can add transparency. Dark is the brand's home look. */
+/* RENON palette and accessible semantic tokens. */
 :root {
-  --c-page: 255 255 255;
-  --c-surface: 245 245 244;
-  --c-raised: 255 255 255;
-  --c-line: 206 206 204;
-  --c-ink: 0 0 0;
-  --c-muted: 94 94 92;
+  --c-page: 248 246 239;
+  --c-surface: 255 255 255;
+  --c-raised: 244 241 232;
+  --c-line: 143 138 126;
+  --c-ink: 27 29 30;
+  --c-muted: 91 93 93;
   --c-accent: 250 236 33;
   --c-on-accent: 0 0 0;
-  --c-info: 8 124 154;
-  --c-danger: 190 30 45;
-  --c-success: 21 128 61;
-  --c-shadow: 0 0 0;
-  --background: #ffffff;
-  --foreground: #000000;
+  --c-info: 0 87 107;
+  --c-brand-blue: 16 182 222;
+  --c-danger: 143 29 23;
+  --c-success: 20 83 45;
+  --c-focus: 0 87 107;
+  --c-overlay: 0 0 0;
+  --c-shadow: 70 67 54;
+  --c-disabled-bg: 220 217 208;
+  --c-disabled-ink: 78 78 73;
+  --c-disabled-line: 91 93 93;
+
+  --c-chip-todo-bg: 233 231 223;
+  --c-chip-todo-ink: 53 55 53;
+  --c-chip-todo-line: 126 121 110;
+  --c-chip-blue-bg: 223 244 248;
+  --c-chip-blue-ink: 0 87 107;
+  --c-chip-blue-line: 0 87 107;
+  --c-chip-yellow-bg: 255 247 179;
+  --c-chip-yellow-ink: 81 72 0;
+  --c-chip-yellow-line: 81 72 0;
+  --c-chip-green-bg: 226 244 231;
+  --c-chip-green-ink: 20 83 45;
+  --c-chip-green-line: 20 83 45;
+  --c-chip-red-bg: 251 228 225;
+  --c-chip-red-ink: 143 29 23;
+  --c-chip-red-line: 143 29 23;
+  --c-chip-high-bg: 251 232 197;
+  --c-chip-high-ink: 104 64 0;
+  --c-chip-high-line: 104 64 0;
+
+  --background: rgb(var(--c-page));
+  --foreground: rgb(var(--c-ink));
 }
 
 .dark {
   --c-page: 0 0 0;
   --c-surface: 16 16 16;
   --c-raised: 26 26 26;
-  --c-line: 64 64 64;
+  --c-line: 104 104 104;
   --c-ink: 255 255 255;
   --c-muted: 168 168 166;
   --c-accent: 250 236 33;
   --c-on-accent: 0 0 0;
   --c-info: 16 182 222;
+  --c-brand-blue: 16 182 222;
   --c-danger: 255 107 107;
   --c-success: 74 222 128;
+  --c-focus: 16 182 222;
+  --c-overlay: 0 0 0;
   --c-shadow: 16 182 222;
-  --background: #000000;
-  --foreground: #ffffff;
+  --c-disabled-bg: 46 46 46;
+  --c-disabled-ink: 153 153 149;
+  --c-disabled-line: 124 124 118;
+
+  --c-chip-todo-bg: 36 36 36;
+  --c-chip-todo-ink: 218 218 214;
+  --c-chip-todo-line: 118 118 112;
+  --c-chip-blue-bg: 10 41 49;
+  --c-chip-blue-ink: 104 212 237;
+  --c-chip-blue-line: 104 212 237;
+  --c-chip-yellow-bg: 56 49 0;
+  --c-chip-yellow-ink: 250 236 33;
+  --c-chip-yellow-line: 250 236 33;
+  --c-chip-green-bg: 11 48 26;
+  --c-chip-green-ink: 105 220 140;
+  --c-chip-green-line: 105 220 140;
+  --c-chip-red-bg: 56 22 20;
+  --c-chip-red-ink: 255 140 132;
+  --c-chip-red-line: 255 140 132;
+  --c-chip-high-bg: 61 39 8;
+  --c-chip-high-ink: 255 194 102;
+  --c-chip-high-line: 255 194 102;
+  --background: rgb(var(--c-page));
+  --foreground: rgb(var(--c-ink));
 }
 
 @layer base {
@@ -45,18 +95,45 @@
   html.dark { color-scheme: dark; }
   body { @apply bg-page text-ink font-sans antialiased; font-weight: 400; }
   h1, h2, h3 { @apply font-pixel font-bold; }
-  :focus-visible { outline: 3px solid rgb(var(--c-info)); outline-offset: 2px; }
-  ::selection { background: rgb(var(--c-accent)); color: #000; }
+  :focus-visible { outline: 3px solid rgb(var(--c-focus)); outline-offset: 2px; }
+  ::selection { background: rgb(var(--c-accent)); color: rgb(var(--c-on-accent)); }
 }
 
 @layer components {
   .btn {
     @apply inline-flex items-center justify-center gap-2 border-2 border-ink px-4 py-2.5 text-sm font-medium transition-transform
-           disabled:cursor-not-allowed disabled:opacity-50;
+           disabled:cursor-not-allowed;
   }
   .btn-primary { @apply btn bg-accent text-on-accent shadow-pixel-sm enabled:hover:-translate-x-px enabled:hover:-translate-y-px enabled:active:translate-x-px enabled:active:translate-y-px enabled:active:shadow-none; }
   .btn-secondary { @apply btn bg-transparent text-ink enabled:hover:bg-raised; }
   .field { @apply w-full border-2 border-line bg-page px-3 py-2.5 text-sm text-ink placeholder:text-muted focus:border-ink; }
+
+  .theme-toggle { @apply inline-flex items-center gap-1; }
+  .theme-choice { @apply inline-flex h-11 min-w-[44px] items-center justify-center gap-1 border-2 border-line bg-surface px-2 text-xs font-medium text-ink transition-colors; }
+  .theme-choice[aria-pressed="true"] { @apply border-ink bg-accent text-on-accent; }
+
+  .chip-status-todo,
+  .chip-priority-medium { background: rgb(var(--c-chip-todo-bg)); color: rgb(var(--c-chip-todo-ink)); border-color: rgb(var(--c-chip-todo-line)); }
+  .chip-status-in-progress { background: rgb(var(--c-chip-blue-bg)); color: rgb(var(--c-chip-blue-ink)); border-color: rgb(var(--c-chip-blue-line)); }
+  .chip-status-under-review { background: rgb(var(--c-chip-yellow-bg)); color: rgb(var(--c-chip-yellow-ink)); border-color: rgb(var(--c-chip-yellow-line)); }
+  .chip-status-completed,
+  .chip-priority-low { background: rgb(var(--c-chip-green-bg)); color: rgb(var(--c-chip-green-ink)); border-color: rgb(var(--c-chip-green-line)); }
+  .chip-status-blocked,
+  .chip-priority-urgent { background: rgb(var(--c-chip-red-bg)); color: rgb(var(--c-chip-red-ink)); border-color: rgb(var(--c-chip-red-line)); }
+  .chip-priority-high { background: rgb(var(--c-chip-high-bg)); color: rgb(var(--c-chip-high-ink)); border-color: rgb(var(--c-chip-high-line)); }
+  .chip-priority-unknown { background: rgb(var(--c-chip-todo-bg)); color: rgb(var(--c-chip-todo-ink)); border-color: rgb(var(--c-chip-todo-line)); }
+}
+
+.sidebar-drawer-backdrop { background: rgb(var(--c-overlay) / .72); }
+dialog::backdrop { background: rgb(var(--c-overlay) / .72); }
+
+.btn:disabled {
+  border-color: rgb(var(--c-disabled-line));
+  background: rgb(var(--c-disabled-bg));
+  color: rgb(var(--c-disabled-ink));
+  box-shadow: none;
+  opacity: 1;
+  transform: none;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -79,10 +156,10 @@
 
 @media (min-width: 1024px) {
   .app-sidebar,
-  .app-main { transition: width 180ms ease, padding-left 180ms ease; }
+  .app-main-shell { transition: width 180ms ease, margin-left 180ms ease; }
 
   :root[data-sidebar-collapsed="true"] .app-sidebar { width: 4.5rem !important; }
-  :root[data-sidebar-collapsed="true"] .app-main { padding-left: 4.5rem !important; }
+  :root[data-sidebar-collapsed="true"] .app-main-shell { margin-left: 4.5rem; }
   :root[data-sidebar-collapsed="true"] .sidebar-header {
     flex-wrap: wrap;
     justify-content: center;
@@ -105,4 +182,36 @@
   :root[data-sidebar-collapsed="true"] .sidebar-utilities { flex-direction: column; }
   :root[data-sidebar-collapsed="true"] .sidebar-utilities > a,
   :root[data-sidebar-collapsed="true"] .sidebar-utilities > button { width: 100%; }
+  :root[data-sidebar-collapsed="true"] .theme-toggle { flex-direction: column; }
+  :root[data-sidebar-collapsed="true"] .theme-choice { width: 44px; padding-right: 0; padding-left: 0; }
+  :root[data-sidebar-collapsed="true"] .theme-choice-label { display: none; }
+}
+
+@media (max-width: 1023px) {
+  .app-main-shell { margin-left: 4rem; }
+  .app-sidebar .sidebar-header {
+    flex-direction: column;
+    justify-content: center;
+    gap: .35rem;
+    padding: .65rem .25rem;
+  }
+  .app-sidebar .sidebar-brand { justify-content: center; }
+  .app-sidebar .sidebar-wordmark,
+  .app-sidebar .sidebar-label,
+  .app-sidebar .sidebar-profile-details { display: none !important; }
+  .app-sidebar .sidebar-symbol { display: inline-block !important; }
+  .app-sidebar .sidebar-navigation { padding-right: .35rem; padding-left: .35rem; }
+  .app-sidebar .sidebar-nav-link { min-height: 44px; justify-content: center; padding-right: .25rem; padding-left: .25rem; }
+  .app-sidebar .sidebar-footer { padding-right: .35rem; padding-left: .35rem; }
+  .app-sidebar .theme-toggle { flex-direction: column; }
+  .app-sidebar .theme-choice { width: 44px; padding-right: 0; padding-left: 0; }
+  .app-sidebar .theme-choice-label { display: none; }
+  .app-sidebar .sidebar-utilities { flex-direction: column; }
+  .app-sidebar .sidebar-utilities > a,
+  .app-sidebar .sidebar-utilities > button { width: 100%; min-height: 44px; padding-right: 0; padding-left: 0; }
+}
+
+@media (max-width: 1023px) {
+  .theme-toggle-mobile .theme-choice { width: 52px; min-width: 52px; padding-right: .2rem; padding-left: .2rem; }
+  .theme-toggle-mobile .theme-choice-label { font-size: .55rem; }
 }

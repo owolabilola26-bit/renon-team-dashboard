@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation"
 import { useToast } from "@/components/common/Toast"
 import { TextField, TextArea } from "@/components/common/Field"
 import { Alert } from "@/components/common/Alert"
-import { createTask, getAvailableOwners } from "@/services/taskService"
+import { createTask, getAvailableOwners, listGoals } from "@/services/taskService"
 import type { TaskPriority } from "@/types/database"
 
 interface Props {
@@ -18,6 +18,7 @@ interface FormData {
   expectedDeliverable: string
   description: string
   ownerId: string
+  goalId: string
   dueDate: string
   primaryPartnerId: string
   priority: TaskPriority
@@ -29,11 +30,13 @@ export function TaskForm({ ownerId: preSelectedOwner, onSuccess }: Props) {
   const router = useRouter()
   const toast = useToast()
   const [owners, setOwners] = useState<{ id: string; full_name: string }[]>([])
+  const [goals, setGoals] = useState<{ id: string; title: string }[]>([])
   const [formData, setFormData] = useState<FormData>({
     title: "",
     expectedDeliverable: "",
     description: "",
     ownerId: preSelectedOwner ?? "",
+    goalId: "",
     dueDate: "",
     primaryPartnerId: "",
     priority: "medium",
@@ -47,6 +50,9 @@ export function TaskForm({ ownerId: preSelectedOwner, onSuccess }: Props) {
     let mounted = true
     getAvailableOwners().then((list) => {
       if (mounted) setOwners(list.map((o) => ({ id: o.id, full_name: o.full_name })))
+    })
+    listGoals().then((list) => {
+      if (mounted) setGoals(list.filter((goal) => goal.status === "active").map((goal) => ({ id: goal.id, title: goal.title })))
     })
     return () => { mounted = false }
   }, [])
@@ -69,7 +75,7 @@ export function TaskForm({ ownerId: preSelectedOwner, onSuccess }: Props) {
         dueDate: formData.dueDate,
         primaryPartnerId: formData.primaryPartnerId,
         description: formData.description || undefined,
-        goalId: undefined,
+        goalId: formData.goalId,
         startDate: undefined,
         priority: formData.priority,
         referenceLinks: links,
@@ -168,6 +174,18 @@ export function TaskForm({ ownerId: preSelectedOwner, onSuccess }: Props) {
       </div>
 
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        <div>
+          <label className="mb-1.5 block text-sm font-medium">Monthly goal</label>
+          <select
+            value={formData.goalId}
+            onChange={(e) => setFormData({ ...formData, goalId: e.target.value })}
+            className="w-full field"
+            required
+          >
+            <option value="">Select a monthly goal</option>
+            {goals.map((goal) => <option key={goal.id} value={goal.id}>{goal.title}</option>)}
+          </select>
+        </div>
         <div>
           <label className="mb-1.5 block text-sm font-medium">Due date</label>
           <input

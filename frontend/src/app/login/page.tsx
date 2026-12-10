@@ -83,7 +83,7 @@ export default function Login() {
       </main>
 
       <div aria-hidden className="flex h-10 items-end">
-        <div className="h-10 w-[22%] bg-info" /><div className="h-7 w-[14%] bg-ink" /><div className="h-5 flex-1 bg-accent" />
+        <div className="h-10 w-[22%] bg-brand-blue" /><div className="h-7 w-[14%] bg-ink" /><div className="h-5 flex-1 bg-accent" />
       </div>
     </div>
   );

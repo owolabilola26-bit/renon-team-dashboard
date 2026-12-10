@@ -26,6 +26,8 @@ export function TaskEditForm({ task }: Props) {
     description: task.description || "",
     ownerId: task.owner_id,
     goalId: task.goal_id || "",
+    primaryPartnerId: task.task_followers?.find((follower) => follower.slot === 1)?.user_id || "",
+    secondPartnerId: task.task_followers?.find((follower) => follower.slot === 2)?.user_id || "",
     dueDate: task.due_date || "",
     startDate: task.start_date || "",
     priority: task.priority,
@@ -67,6 +69,8 @@ export function TaskEditForm({ task }: Props) {
         expectedDeliverable: formData.expectedDeliverable,
         ownerId: formData.ownerId,
         goalId: formData.goalId || undefined,
+        primaryPartnerId: formData.primaryPartnerId,
+        secondPartnerId: formData.secondPartnerId || undefined,
         dueDate: formData.dueDate,
         startDate: formData.startDate || undefined,
         priority: formData.priority,
@@ -143,8 +147,9 @@ export function TaskEditForm({ task }: Props) {
               value={formData.goalId}
               onChange={(e) => setFormData({ ...formData, goalId: e.target.value })}
               className="w-full field"
+              required
             >
-              <option value="">None</option>
+              <option value="">Select a monthly goal</option>
               {goals.map((g) => (
                 <option key={g.id} value={g.id}>
                   {g.title}
@@ -166,6 +171,21 @@ export function TaskEditForm({ task }: Props) {
               <option value="urgent">Urgent</option>
             </select>
           </div>
+        </div>
+
+        <div className="grid gap-4 sm:grid-cols-2">
+          <label className="block text-sm font-medium">Primary follow-up partner
+            <select value={formData.primaryPartnerId} onChange={(e) => setFormData({ ...formData, primaryPartnerId: e.target.value })} className="field mt-1" required>
+              <option value="">Select primary partner</option>
+              {owners.filter((owner) => owner.id !== formData.secondPartnerId).map((owner) => <option key={owner.id} value={owner.id}>{owner.full_name}</option>)}
+            </select>
+          </label>
+          <label className="block text-sm font-medium">Second follow-up partner (optional)
+            <select value={formData.secondPartnerId} onChange={(e) => setFormData({ ...formData, secondPartnerId: e.target.value })} className="field mt-1">
+              <option value="">None</option>
+              {owners.filter((owner) => owner.id !== formData.primaryPartnerId).map((owner) => <option key={owner.id} value={owner.id}>{owner.full_name}</option>)}
+            </select>
+          </label>
         </div>
 
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">

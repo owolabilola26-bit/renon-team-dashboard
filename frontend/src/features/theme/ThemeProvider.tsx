@@ -2,29 +2,41 @@
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
 
-type Theme = 'light' | 'dark'
-interface ThemeContextValue { theme: Theme; toggleTheme: () => void }
+export type ThemePreference = 'light' | 'dark' | 'system'
+interface ThemeContextValue { preference: ThemePreference; setPreference: (preference: ThemePreference) => void }
 
 const ThemeContext = createContext<ThemeContextValue | null>(null)
 const STORAGE_KEY = 'renon-theme'
 
-function readInitialTheme(): Theme {
-  if (typeof document === 'undefined') return 'dark'
-  const saved = localStorage.getItem(STORAGE_KEY)
-  if (saved === 'light' || saved === 'dark') return saved
-  return 'dark'
-}
-
 export function ThemeProvider({ children }: { children: ReactNode }) {
-  const [theme, setTheme] = useState<Theme>(readInitialTheme)
+  const [preference, setPreference] = useState<ThemePreference>('system')
+  const [initialized, setInitialized] = useState(false)
 
   useEffect(() => {
-    document.documentElement.classList.toggle('dark', theme === 'dark')
-    try { localStorage.setItem(STORAGE_KEY, theme) } catch { /* private browsing */ }
-  }, [theme])
+    try {
+      const saved = localStorage.getItem(STORAGE_KEY)
+      if (saved === 'light' || saved === 'dark' || saved === 'system') setPreference(saved)
+    } catch { /* storage may be unavailable */ }
+    setInitialized(true)
+  }, [])
 
-  const toggleTheme = useCallback(() => setTheme((t) => (t === 'dark' ? 'light' : 'dark')), [])
-  const value = useMemo(() => ({ theme, toggleTheme }), [theme, toggleTheme])
+  useEffect(() => {
+    if (!initialized) return
+    const root = document.documentElement
+    const media = window.matchMedia('(prefers-color-scheme: dark)')
+    const applyTheme = () => {
+      const dark = preference === 'dark' || (preference === 'system' && media.matches)
+      root.classList.toggle('dark', dark)
+      root.style.colorScheme = dark ? 'dark' : 'light'
+    }
+    applyTheme()
+    if (preference === 'system') media.addEventListener('change', applyTheme)
+    try { localStorage.setItem(STORAGE_KEY, preference) } catch { /* storage may be unavailable */ }
+    return () => media.removeEventListener('change', applyTheme)
+  }, [preference, initialized])
+
+  const updatePreference = useCallback((next: ThemePreference) => setPreference(next), [])
+  const value = useMemo(() => ({ preference, setPreference: updatePreference }), [preference, updatePreference])
   return <ThemeContext.Provider value={value}>{children}</ThemeContext.Provider>
 }
 
