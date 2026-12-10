@@ -4,7 +4,8 @@ import { useCallback, useEffect, useMemo, useState } from "react"
 import Link from "next/link"
 import { useAuth } from "@/features/auth/AuthProvider"
 import { useToast } from "@/components/common/Toast"
-import { statusColor, statusLabel, priorityColor, priorityLabel } from "@/components/common/TaskBadges"
+import { priorityColor, priorityLabel } from "@/components/common/TaskBadges"
+import { TaskStatusControl } from "@/components/tasks/TaskStatusControl"
 import { createHandoverRequest, createSubtask, createTaskUpdate, deleteSubtask, getTask, listSubtasks, startTask, updateSubtask, updateSubtaskStatus, updateTaskProgress, updateTaskStatus } from "@/services/taskService"
 import type { TaskWithDetails } from "@/services/taskService"
 import type { Subtask, TaskStatus } from "@/types/database"
@@ -26,9 +27,7 @@ export function TaskDetailContent({ task }: { task: TaskWithDetails }) {
   const [subtaskDraft, setSubtaskDraft] = useState({ title: "", description: "", dueDate: "" })
   const [newUpdateNote, setNewUpdateNote] = useState("")
   const [progressDraft, setProgressDraft] = useState(task.progress_percent)
-  const [statusDraft, setStatusDraft] = useState<TaskStatus>(task.status)
   const [editingProgress, setEditingProgress] = useState(false)
-  const [editingStatus, setEditingStatus] = useState(false)
   const [showHandover, setShowHandover] = useState(false)
   const [handoverReason, setHandoverReason] = useState("")
   const [handoverCompleted, setHandoverCompleted] = useState("")
@@ -39,9 +38,6 @@ export function TaskDetailContent({ task }: { task: TaskWithDetails }) {
   const canEditSubtasks = isAdmin || profile?.id === taskData.owner_id
   const isOwner = profile?.id === taskData.owner_id
   const doneCount = useMemo(() => subtasks.filter((item) => item.status === "done").length, [subtasks])
-  const allSubtasksDone = subtasks.length > 0 && doneCount === subtasks.length
-  const canSubmitForReview = isOwner && taskData.status === "in_progress" && (subtasks.length === 0 || allSubtasksDone)
-  const canApprove = isAdmin && taskData.status === "under_review"
   const canHandover = isOwner && ["in_progress", "under_review"].includes(taskData.status) && taskData.task_followers?.some((item) => item.slot === 1)
   const overdue = Boolean(taskData.due_date && new Date(`${taskData.due_date}T00:00:00`) < new Date(new Date().toDateString()) && taskData.status !== "completed")
 
@@ -50,7 +46,6 @@ export function TaskDetailContent({ task }: { task: TaskWithDetails }) {
     if (updated) {
       setTaskData(updated)
       setProgressDraft(updated.progress_percent)
-      setStatusDraft(updated.status)
     }
     return updated
   }, [taskData.id])
@@ -120,24 +115,6 @@ export function TaskDetailContent({ task }: { task: TaskWithDetails }) {
     })
   }
 
-  async function handleStart() {
-    await withBusy(async () => {
-      const updated = await startTask(taskData.id)
-      setTaskData((previous) => ({ ...previous, ...updated }))
-      setSuccess("Task started.")
-    })
-  }
-
-  async function handleStatus(event: React.FormEvent) {
-    event.preventDefault()
-    await withBusy(async () => {
-      const updated = await updateTaskStatus(taskData.id, statusDraft)
-      setTaskData(updated)
-      setEditingStatus(false)
-      setSuccess("Task status updated.")
-    })
-  }
-
   async function handleProgress(event: React.FormEvent) {
     event.preventDefault()
     await withBusy(async () => {
@@ -148,12 +125,21 @@ export function TaskDetailContent({ task }: { task: TaskWithDetails }) {
     })
   }
 
-  async function handleTaskStatus(status: TaskStatus, message: string) {
-    await withBusy(async () => {
-      const updated = await updateTaskStatus(taskData.id, status)
+  async function handleStatusChange(status: TaskStatus) {
+    setActionError(null)
+    setSuccess(null)
+    setBusy(true)
+    try {
+      const updated = !isAdmin && taskData.status === "todo" && status === "in_progress"
+        ? await startTask(taskData.id)
+        : await updateTaskStatus(taskData.id, status)
       setTaskData(updated)
-      setSuccess(message)
-    })
+      setSuccess("Task status updated.")
+    } catch (error) {
+      throw error instanceof Error ? error : new Error("The task status could not be updated.")
+    } finally {
+      setBusy(false)
+    }
   }
 
   async function handleAddUpdate(event: React.FormEvent) {
@@ -189,18 +175,13 @@ export function TaskDetailContent({ task }: { task: TaskWithDetails }) {
     <div className="max-w-4xl space-y-6">
       <div className="flex flex-wrap items-center gap-2">
         <Link href="/tasks" className="btn-secondary min-h-11">← Back to tasks</Link>
-        {isAdmin && <button type="button" className="btn-secondary min-h-11" onClick={() => setEditingStatus((value) => !value)}>Change Status</button>}
         {isAdmin && <Link href={`/tasks/${taskData.id}/edit`} className="btn-secondary min-h-11">Edit Task</Link>}
-        {(isOwner || isAdmin) && taskData.status === "todo" && <button type="button" className="btn-primary min-h-11" onClick={() => void handleStart()} disabled={busy}>Start task</button>}
-        {canSubmitForReview && <button type="button" className="btn-primary min-h-11 text-base" onClick={() => void handleTaskStatus("under_review", "Task submitted for review.")} disabled={busy}>Submit for review</button>}
-        {canApprove && <button type="button" className="btn-primary min-h-11" onClick={() => void handleTaskStatus("completed", "Task approved.")} disabled={busy}>Approve</button>}
-        {canApprove && <button type="button" className="btn-secondary min-h-11" onClick={() => void handleTaskStatus("in_progress", "Task returned to In Progress.")} disabled={busy}>Return</button>}
         {canHandover && <button type="button" className="btn-secondary min-h-11" onClick={() => setShowHandover((value) => !value)}>{showHandover ? "Cancel handover" : "Request handover"}</button>}
       </div>
 
       <header className="space-y-3">
         <div className="flex flex-wrap gap-2">
-          <span className={`border px-2 py-1 text-xs font-medium ${statusColor(taskData.status)}`}>{statusLabel(taskData.status)}</span>
+          <TaskStatusControl taskId={taskData.id} status={taskData.status} isAdmin={isAdmin} isOwner={isOwner} onChange={handleStatusChange} />
           <span className={`border px-2 py-1 text-xs font-medium ${priorityColor(taskData.priority)}`}>{priorityLabel(taskData.priority)}</span>
           {overdue && <span className="border border-danger px-2 py-1 text-xs font-medium text-danger">Overdue</span>}
         </div>
@@ -219,14 +200,6 @@ export function TaskDetailContent({ task }: { task: TaskWithDetails }) {
       {actionError && <p role="alert" className="border-2 border-danger bg-danger/10 p-3 text-sm text-danger">{actionError}</p>}
       {success && <p role="status" className="border-2 border-success bg-success/10 p-3 text-sm text-success">{success}</p>}
 
-      {editingStatus && isAdmin && <form onSubmit={handleStatus} className="space-y-3 border-2 border-line bg-surface p-4">
-        <label className="block text-sm font-medium">New status
-          <select value={statusDraft} onChange={(event) => setStatusDraft(event.target.value as TaskStatus)} className="field mt-1">
-            <option value="todo">To Do</option><option value="in_progress">In Progress</option><option value="under_review">Under Review</option><option value="completed">Completed</option><option value="blocked">Blocked</option>
-          </select>
-        </label>
-        <div className="flex gap-2"><button className="btn-primary" disabled={busy}>Save status</button><button type="button" className="btn-secondary" onClick={() => setEditingStatus(false)}>Cancel</button></div>
-      </form>}
       {editingProgress && subtasks.length === 0 && <form onSubmit={handleProgress} className="flex flex-wrap items-end gap-3 border-2 border-line bg-surface p-4">
         <label className="text-sm font-medium">Progress (%)<input type="number" min={0} max={100} value={progressDraft} onChange={(event) => setProgressDraft(Number(event.target.value))} className="field mt-1 w-32" /></label>
         <button className="btn-primary" disabled={busy}>Save progress</button><button type="button" className="btn-secondary" onClick={() => setEditingProgress(false)}>Cancel</button>

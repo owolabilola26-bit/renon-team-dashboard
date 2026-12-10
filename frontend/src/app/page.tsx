@@ -14,13 +14,16 @@ import {
   listGoals,
   listMyTasks,
   listTasks,
+  startTask,
+  updateTaskStatus,
   type GoalProgress,
   type TaskWithDetails,
 } from "@/services/taskService";
 import { listProfiles, setProfileActive } from "@/services/profileService";
 import { getDisplayName } from "@/utils/displayName";
 import { formatDate } from "@/utils/text";
-import { statusColor, statusLabel, priorityColor, priorityLabel } from "@/components/common/TaskBadges";
+import { priorityColor, priorityLabel } from "@/components/common/TaskBadges";
+import { TaskStatusControl } from "@/components/tasks/TaskStatusControl";
 import type { MonthlyGoal, Profile, TaskStatus } from "@/types/database";
 
 interface StatCardData {
@@ -55,19 +58,34 @@ function currentMonthKey() {
   return `${year}-${month}`;
 }
 
-function TaskSummaryLink({ task }: { task: TaskWithDetails }) {
+function TaskSummaryLink({
+  task,
+  isAdmin,
+  actorId,
+  onStatusChange,
+}: {
+  task: TaskWithDetails
+  isAdmin: boolean
+  actorId: string
+  onStatusChange: (taskId: string, status: TaskStatus) => Promise<void>
+}) {
   return (
-    <Link
-      href={`/tasks/${task.id}`}
-      className="block rounded-sm border-2 border-line bg-surface p-4 transition-colors hover:border-ink hover:bg-raised focus-visible:outline-offset-4"
-    >
+    <article className="rounded-sm border-2 border-line bg-surface p-4 transition-colors hover:border-ink">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0 flex-1">
-          <h3 className="break-words font-semibold text-ink">{task.title}</h3>
+          <Link href={`/tasks/${task.id}`} className="font-semibold text-ink hover:underline focus-visible:underline">
+            <h3 className="break-words">{task.title}</h3>
+          </Link>
           <p className="mt-1 text-sm text-muted">Due: {task.due_date ? formatDate(task.due_date) : "No deadline"}</p>
         </div>
         <div className="flex flex-wrap gap-2">
-          <span className={`border px-2 py-0.5 text-xs font-medium ${statusColor(task.status)}`}>{statusLabel(task.status)}</span>
+          <TaskStatusControl
+            taskId={task.id}
+            status={task.status}
+            isAdmin={isAdmin}
+            isOwner={task.owner_id === actorId}
+            onChange={(status) => onStatusChange(task.id, status)}
+          />
           <span className={`border px-2 py-0.5 text-xs font-medium ${priorityColor(task.priority)}`}>{priorityLabel(task.priority)}</span>
         </div>
       </div>
@@ -84,7 +102,7 @@ function TaskSummaryLink({ task }: { task: TaskWithDetails }) {
         </div>
         <span className="text-xs text-muted">{task.progress_percent}%</span>
       </div>
-    </Link>
+    </article>
   );
 }
 
@@ -192,6 +210,18 @@ function DashboardContent() {
       setPendingLoading(false);
     }
   }, []);
+
+  const changeTaskStatus = useCallback(async (taskId: string, status: TaskStatus) => {
+    const task = [...myTasks, ...followUpTasks, ...tasks].find((item) => item.id === taskId);
+    if (!task) throw new Error("Task could not be found. Refresh the dashboard and try again.");
+    const updated = !isAdmin && task.status === "todo" && status === "in_progress"
+      ? await startTask(taskId)
+      : await updateTaskStatus(taskId, status);
+    const replaceTask = (items: TaskWithDetails[]) => items.map((item) => item.id === taskId ? updated : item);
+    setTasks(replaceTask);
+    setMyTasks(replaceTask);
+    setFollowUpTasks(replaceTask);
+  }, [followUpTasks, isAdmin, myTasks, tasks]);
 
   async function approvePending(id: string) {
     setBusyPendingIds((previous) => new Set(previous).add(id));
@@ -305,6 +335,9 @@ function DashboardContent() {
         emptyText="You do not own any tasks yet. Ask the team coordinator to assign one to you."
         href="/my-tasks"
         linkLabel="View all my tasks"
+        isAdmin={isAdmin}
+        actorId={profile.id}
+        onStatusChange={changeTaskStatus}
       />
 
       {!isAdmin && (
@@ -317,6 +350,9 @@ function DashboardContent() {
           emptyText="You are not a follow-up partner on any tasks yet."
           href="/follow-up"
           linkLabel="View all follow-up tasks"
+          isAdmin={isAdmin}
+          actorId={profile.id}
+          onStatusChange={changeTaskStatus}
         />
       )}
     </>
@@ -332,6 +368,9 @@ function TaskSection({
   emptyText,
   href,
   linkLabel,
+  isAdmin,
+  actorId,
+  onStatusChange,
 }: {
   title: string;
   tasks: TaskWithDetails[];
@@ -341,6 +380,9 @@ function TaskSection({
   emptyText: string;
   href: string;
   linkLabel: string;
+  isAdmin: boolean;
+  actorId: string;
+  onStatusChange: (taskId: string, status: TaskStatus) => Promise<void>;
 }) {
   return (
     <section className="mb-8" aria-label={title}>
@@ -352,7 +394,7 @@ function TaskSection({
       {!loading && !hasError && tasks.length === 0 && <EmptyState title={emptyTitle}>{emptyText}</EmptyState>}
       {!loading && tasks.length > 0 && (
         <div className="space-y-3">
-          {tasks.slice(0, 5).map((task) => <TaskSummaryLink key={task.id} task={task} />)}
+          {tasks.slice(0, 5).map((task) => <TaskSummaryLink key={task.id} task={task} isAdmin={isAdmin} actorId={actorId} onStatusChange={onStatusChange} />)}
         </div>
       )}
     </section>
