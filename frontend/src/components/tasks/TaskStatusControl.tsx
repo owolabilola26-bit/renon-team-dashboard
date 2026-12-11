@@ -7,13 +7,6 @@ import type { TaskStatus } from '@/types/database'
 
 const allStatuses: TaskStatus[] = ['todo', 'in_progress', 'under_review', 'completed', 'blocked']
 
-function availableStatuses(status: TaskStatus, isAdmin: boolean): TaskStatus[] {
-  if (isAdmin) return allStatuses
-  if (status === 'todo') return ['todo', 'in_progress']
-  if (status === 'in_progress') return ['in_progress', 'under_review']
-  return [status]
-}
-
 export function TaskStatusControl({
   taskId,
   status,
@@ -29,7 +22,7 @@ export function TaskStatusControl({
 }) {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const choices = availableStatuses(status, isAdmin)
+  const choices = allStatuses
   const canChange = isAdmin || isOwner
 
   async function changeStatus(nextStatus: TaskStatus) {
@@ -45,7 +38,7 @@ export function TaskStatusControl({
     }
   }
 
-  if (!canChange || choices.length === 1) {
+  if (!canChange) {
     return <span className={`inline-flex min-h-11 items-center border px-3 py-1 text-sm font-medium ${statusColor(status)}`}>{statusLabel(status)}</span>
   }
 
