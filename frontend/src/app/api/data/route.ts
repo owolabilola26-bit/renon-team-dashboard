@@ -192,7 +192,7 @@ export async function POST(request: Request) {
       } else if (action === "task.status") {
         const allowed = new Set(["todo", "in_progress", "under_review", "completed", "blocked"])
         if (!allowed.has(body.status)) return fail("Choose a valid task status.")
-        if (body.status === "under_review") {
+        if (body.status === "under_review" && !admin) {
           const counts = await db.select({ total: sql<number>`count(*)`, done: sql<number>`sum(case when ${subtasks.status} = 'done' then 1 else 0 end)` }).from(subtasks).where(eq(subtasks.task_id, id)).get()
           if ((counts?.total ?? 0) > 0 && counts?.total !== counts?.done) return fail("Complete every subtask before submitting for review.")
         }
