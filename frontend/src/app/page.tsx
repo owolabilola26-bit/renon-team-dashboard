@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { ProtectedPage } from "@/components/ProtectedPage";
 import { PageHeader } from "@/components/common/PageHeader";
@@ -163,6 +163,7 @@ function DashboardContent() {
   const [pending, setPending] = useState<Profile[]>([]);
   const [pendingLoading, setPendingLoading] = useState(true);
   const [busyPendingIds, setBusyPendingIds] = useState<Set<string>>(new Set());
+  const syncingTasks = useRef(false);
 
   const loadTasks = useCallback(async () => {
     setLoadingTasks(true);
@@ -182,6 +183,25 @@ function DashboardContent() {
       setTaskError(e instanceof Error ? e.message : "Failed to load dashboard tasks.");
     } finally {
       setLoadingTasks(false);
+    }
+  }, [isAdmin]);
+
+  const syncTasks = useCallback(async () => {
+    if (syncingTasks.current || document.visibilityState !== "visible") return;
+    syncingTasks.current = true;
+    try {
+      const [all, owned, followUp] = await Promise.all([
+        isAdmin ? listTasks() : Promise.resolve(null),
+        listMyTasks(),
+        listFollowUpTasks(),
+      ]);
+      setTasks(all ?? owned);
+      setMyTasks(owned);
+      setFollowUpTasks(followUp);
+    } catch {
+      // Keep the last loaded dashboard visible; focus or the next interval retries.
+    } finally {
+      syncingTasks.current = false;
     }
   }, [isAdmin]);
 
@@ -244,6 +264,18 @@ function DashboardContent() {
     void loadGoals();
     if (isAdmin) void loadPending();
   }, [loadTasks, loadGoals, loadPending, isAdmin]);
+
+  useEffect(() => {
+    const refreshWhenActive = () => { void syncTasks(); };
+    const interval = window.setInterval(refreshWhenActive, 30_000);
+    window.addEventListener("focus", refreshWhenActive);
+    document.addEventListener("visibilitychange", refreshWhenActive);
+    return () => {
+      window.clearInterval(interval);
+      window.removeEventListener("focus", refreshWhenActive);
+      document.removeEventListener("visibilitychange", refreshWhenActive);
+    };
+  }, [syncTasks]);
 
   const stats = countTasksByStatus(tasks);
   const overdue = countOverdueTasks(tasks);

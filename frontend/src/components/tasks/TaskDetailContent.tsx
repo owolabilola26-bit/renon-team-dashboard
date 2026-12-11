@@ -65,6 +65,24 @@ export function TaskDetailContent({ task }: { task: TaskWithDetails }) {
 
   useEffect(() => { void loadSubtasks() }, [loadSubtasks])
 
+  useEffect(() => {
+    let syncing = false
+    const refreshWhenActive = async () => {
+      if (syncing || document.visibilityState !== "visible") return
+      syncing = true
+      try { await refreshTask() } catch { /* Keep the current task visible and retry on the next focus or interval. */ }
+      finally { syncing = false }
+    }
+    const interval = window.setInterval(() => { void refreshWhenActive() }, 30_000)
+    window.addEventListener("focus", refreshWhenActive)
+    document.addEventListener("visibilitychange", refreshWhenActive)
+    return () => {
+      window.clearInterval(interval)
+      window.removeEventListener("focus", refreshWhenActive)
+      document.removeEventListener("visibilitychange", refreshWhenActive)
+    }
+  }, [refreshTask])
+
   async function withBusy(action: () => Promise<void>) {
     setBusy(true)
     setActionError(null)
