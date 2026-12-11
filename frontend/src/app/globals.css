@@ -115,10 +115,8 @@
   .btn-secondary { @apply btn bg-transparent text-ink enabled:hover:bg-raised; }
   .field { @apply w-full border-2 border-line bg-page px-3 py-2.5 text-sm text-ink placeholder:text-muted focus:border-ink; }
 
-  .theme-trigger { @apply inline-flex min-h-11 items-center gap-2 border-2 border-line bg-surface px-3 text-sm font-medium text-ink shadow-pixel-sm transition-colors hover:border-ink hover:bg-raised; }
-  .theme-menu { @apply absolute right-0 top-[calc(100%+0.5rem)] z-50 w-auto border-2 border-line bg-surface p-1 shadow-pixel; }
-  .theme-menu-option { @apply flex min-h-11 w-full items-center gap-3 px-3 text-left text-sm text-ink hover:bg-raised focus-visible:bg-raised; }
-  .theme-menu-option[aria-pressed="true"] { @apply bg-accent text-on-accent; }
+  .theme-control { @apply inline-flex shrink-0; }
+  .theme-trigger { @apply inline-flex h-11 w-11 min-h-11 min-w-11 items-center justify-center border-2 border-line bg-surface text-ink shadow-pixel-sm transition-colors hover:border-ink hover:bg-raised; }
 
   .chip-status-todo,
   .chip-priority-medium { background: rgb(var(--c-chip-todo-bg)); color: rgb(var(--c-chip-todo-ink)); border-color: rgb(var(--c-chip-todo-line)); }
@@ -134,8 +132,6 @@
 
 .sidebar-drawer-backdrop { background: rgb(var(--c-overlay) / .72); }
 dialog::backdrop { background: rgb(var(--c-overlay) / .72); }
-
-.theme-control-fixed { position: fixed; z-index: 50; top: max(.75rem, env(safe-area-inset-top)); right: max(.75rem, env(safe-area-inset-right)); }
 
 .btn:disabled {
   border-color: rgb(var(--c-disabled-line));
@@ -191,7 +187,9 @@ dialog::backdrop { background: rgb(var(--c-overlay) / .72); }
   :root[data-sidebar-collapsed="true"] .sidebar-footer { padding-right: .5rem; padding-left: .5rem; }
   :root[data-sidebar-collapsed="true"] .sidebar-utilities { flex-direction: column; }
   :root[data-sidebar-collapsed="true"] .sidebar-utilities > a,
-  :root[data-sidebar-collapsed="true"] .sidebar-utilities > button { width: 100%; }
+  :root[data-sidebar-collapsed="true"] .sidebar-utilities > button,
+  :root[data-sidebar-collapsed="true"] .sidebar-utilities > .theme-control { width: 100%; }
+  :root[data-sidebar-collapsed="true"] .sidebar-utilities > .theme-control > .theme-trigger { width: 100%; }
 }
 
 @media (max-width: 1023px) {

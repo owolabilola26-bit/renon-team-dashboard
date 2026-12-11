@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 import { LogOut, X, Bell, PanelLeftClose, PanelLeftOpen } from "lucide-react";
 import { useAuth } from "@/features/auth/AuthProvider";
 import { WordMark, SymbolMark } from "@/components/common/Logo";
+import { ThemeToggle } from "@/components/common/ThemeToggle";
 import { getDisplayName } from "@/utils/displayName";
 import { adminNav, memberNav, type NavItem } from "./navItems";
 
@@ -90,6 +91,7 @@ export function Sidebar({
           <Link href="/notifications" onClick={onNavigate} className="flex items-center justify-center border-2 border-transparent px-3 py-2 hover:border-line hover:bg-raised focus-visible:border-ink" aria-label="Notifications" title="Notifications">
             <Bell size={18} aria-hidden />
           </Link>
+          <ThemeToggle />
           <button type="button" onClick={() => void signOut()} className="btn-secondary px-3" aria-label="Sign out" title="Sign out"><LogOut size={16} aria-hidden /></button>
         </div>
       </div>

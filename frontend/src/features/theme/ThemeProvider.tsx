@@ -4,12 +4,15 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState, t
 
 export type ThemePreference = 'light' | 'dark' | 'system'
 interface ThemeContextValue { preference: ThemePreference; setPreference: (preference: ThemePreference) => void }
+type ResolvedTheme = 'light' | 'dark'
+interface ThemeContextValueWithResolved extends ThemeContextValue { resolvedTheme: ResolvedTheme; toggleTheme: () => void }
 
-const ThemeContext = createContext<ThemeContextValue | null>(null)
+const ThemeContext = createContext<ThemeContextValueWithResolved | null>(null)
 const STORAGE_KEY = 'renon-theme'
 
 export function ThemeProvider({ children }: { children: ReactNode }) {
   const [preference, setPreference] = useState<ThemePreference>('system')
+  const [resolvedTheme, setResolvedTheme] = useState<ResolvedTheme>('light')
   const [initialized, setInitialized] = useState(false)
 
   useEffect(() => {
@@ -28,6 +31,7 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
       const dark = preference === 'dark' || (preference === 'system' && media.matches)
       root.classList.toggle('dark', dark)
       root.style.colorScheme = dark ? 'dark' : 'light'
+      setResolvedTheme(dark ? 'dark' : 'light')
     }
     applyTheme()
     if (preference === 'system') media.addEventListener('change', applyTheme)
@@ -36,11 +40,17 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
   }, [preference, initialized])
 
   const updatePreference = useCallback((next: ThemePreference) => setPreference(next), [])
-  const value = useMemo(() => ({ preference, setPreference: updatePreference }), [preference, updatePreference])
+  const toggleTheme = useCallback(() => {
+    const next = preference === 'system'
+      ? resolvedTheme === 'dark' ? 'light' : 'dark'
+      : preference === 'dark' ? 'light' : 'dark'
+    setPreference(next)
+  }, [preference, resolvedTheme])
+  const value = useMemo(() => ({ preference, setPreference: updatePreference, resolvedTheme, toggleTheme }), [preference, updatePreference, resolvedTheme, toggleTheme])
   return <ThemeContext.Provider value={value}>{children}</ThemeContext.Provider>
 }
 
-export function useTheme(): ThemeContextValue {
+export function useTheme(): ThemeContextValueWithResolved {
   const ctx = useContext(ThemeContext)
   if (!ctx) throw new Error('useTheme must be used inside ThemeProvider')
   return ctx

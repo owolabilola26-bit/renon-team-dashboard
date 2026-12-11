@@ -8,6 +8,7 @@ import { Badge } from "@/components/common/Badge";
 import { useAuth } from "@/features/auth/AuthProvider";
 import { countPendingProfiles } from "@/services/profileService";
 import { formatDate } from "@/utils/text";
+import { ThemePreferenceOptions } from "@/components/common/ThemePreferenceOptions";
 
 export default function SettingsPage() {
   return (
@@ -43,6 +44,10 @@ function SettingsContent() {
       <PageHeader title="Settings" description={isAdmin ? "Your preferences and team access." : "Your preferences and account details."} />
 
       <div className="space-y-6">
+        <Section title="Appearance" description="Choose how Renon looks on this device.">
+          <ThemePreferenceOptions />
+        </Section>
+
         <Section title="Account">
           <dl className="grid gap-4 text-sm sm:grid-cols-2">
             <div>

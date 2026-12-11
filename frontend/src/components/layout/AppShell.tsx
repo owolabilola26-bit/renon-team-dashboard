@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { usePathname } from 'next/navigation';
 import { SymbolMark } from '@/components/common/Logo';
+import { ThemeToggle } from '@/components/common/ThemeToggle';
 import { ToastProvider } from '@/components/common/Toast';
 import { Sidebar } from './Sidebar';
 
@@ -71,10 +72,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         </aside>
 
         <div className="app-main-shell min-w-0 lg:ml-64">
-          <div className="sticky top-0 z-30 flex min-h-14 items-center justify-start border-b-2 border-line bg-surface px-3 pt-[env(safe-area-inset-top)] sm:px-4 lg:hidden">
+          <div className="sticky top-0 z-30 flex min-h-14 items-center justify-start gap-3 border-b-2 border-line bg-surface px-3 pt-[env(safe-area-inset-top)] sm:px-4 lg:hidden">
             <button ref={menuButtonRef} type="button" onClick={() => setOpen(true)} className="btn-secondary min-h-11 min-w-11 px-3" aria-label="Open navigation menu" title="Open navigation menu" aria-controls="mobile-navigation-drawer" aria-expanded={open}>
               <SymbolMark className="h-5" />
             </button>
+            <ThemeToggle className="ml-auto" />
           </div>
 
           {open && (

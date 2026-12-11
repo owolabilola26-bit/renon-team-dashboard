@@ -9,6 +9,7 @@ import { useAuth } from "@/features/auth/AuthProvider";
 import { ProfileForm } from "@/features/team/ProfileForm";
 import { updateOwnProfile } from "@/services/profileService";
 import { getDisplayName } from "@/utils/displayName";
+import { ThemePreferenceOptions } from "@/components/common/ThemePreferenceOptions";
 
 export default function ProfilePage() {
   return (
@@ -41,6 +42,14 @@ function ProfileContent() {
           </div>
         </div>
       </div>
+
+      {!isAdmin && (
+        <section className="mb-8 border-2 border-line bg-surface p-5" aria-labelledby="profile-appearance-heading">
+          <h2 id="profile-appearance-heading" className="text-base">Appearance</h2>
+          <p className="mt-1 text-sm text-muted">Choose how Renon looks on this device.</p>
+          <div className="mt-4"><ThemePreferenceOptions /></div>
+        </section>
+      )}
 
       <ProfileForm
         profile={profile}
