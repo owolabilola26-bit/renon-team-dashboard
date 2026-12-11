@@ -84,6 +84,7 @@ function TaskSummaryLink({
             status={task.status}
             isAdmin={isAdmin}
             isOwner={task.owner_id === actorId}
+            reviewApproved={task.review_approved}
             onChange={(status) => onStatusChange(task.id, status)}
           />
           <span className={`border px-2 py-0.5 text-xs font-medium ${priorityColor(task.priority)}`}>{priorityLabel(task.priority)}</span>

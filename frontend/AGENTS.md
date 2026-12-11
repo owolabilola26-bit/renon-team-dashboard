@@ -21,3 +21,7 @@ Upgrade reminders emitted by this project's installed Next.js CLI during `next d
 Production is the target and source of truth for this project. Work toward the behavior and experience on the deployed production domain, and assess requests, bugs, and changes in that context.
 
 For rendering or availability issues, investigate the deployed domain and production deployment path first: verify the live response, hosting/deployment status, production environment variables, and relevant deployment logs. Local development is a supporting tool only when needed to reproduce or validate a specific change; it is not a substitute for resolving a production issue. Do not leave a local development server running unless the user asks for one.
+
+## Git delivery
+
+After every completed execution that changes project files, commit the intended changes and push them to the GitHub remote `origin` on `main`. Check the current branch and remote state before committing or pushing, and safely synchronize with `origin/main` when needed. Stage only files related to the completed work; never include unrelated or untracked user files.

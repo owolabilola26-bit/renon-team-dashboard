@@ -21,7 +21,7 @@ const eventTypes = [
   ["status_changed", "Status changes"], ["progress_changed", "Progress changes"], ["progress_update", "Progress updates"],
   ["task_created", "Tasks created"], ["task_edited", "Task edits"], ["owner_changed", "Owner changes"],
   ["follower_added", "Partner changes"], ["follower_removed", "Partner changes"], ["subtask_created", "Subtasks created"],
-  ["subtask_completed", "Subtasks completed"], ["subtask_status_changed", "Subtask status changes"], ["subtask_edited", "Subtasks edited"],
+  ["task_review_approved", "Task review approvals"], ["subtask_completed", "Subtasks completed"], ["subtask_status_changed", "Subtask status changes"], ["subtask_edited", "Subtasks edited"],
   ["subtask_deleted", "Subtasks deleted"], ["goal_assigned", "Goal assignments"], ["goal_unassigned", "Goal assignments"],
 ] as const;
 
@@ -54,6 +54,7 @@ function eventSentence(event: ActivityRecord) {
     case "task_created": return `${actor} created ${title}`;
     case "task_edited": return `${actor} updated ${title}`;
     case "status_changed": return `${actor} changed ${title} from ${status(details.from)} to ${status(details.to)}`;
+    case "task_review_approved": return `${actor} approved the review for ${title}`;
     case "progress_changed": return `${actor} changed progress on ${title} to ${String(details.to ?? "an updated value")}%`;
     case "progress_update": return `${actor} added a progress update to ${title}${asText("note", "") ? `: “${asText("note", "") }”` : ""}`;
     case "owner_changed": return `${actor} assigned ${asText("to_name", "a team member")} as owner of ${title}`;

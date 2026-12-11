@@ -12,17 +12,21 @@ export function TaskStatusControl({
   status,
   isAdmin,
   isOwner,
+  reviewApproved = false,
   onChange,
 }: {
   taskId: string
   status: TaskStatus
   isAdmin: boolean
   isOwner: boolean
+  reviewApproved?: boolean
   onChange: (status: TaskStatus) => Promise<void>
 }) {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const choices = allStatuses
+  const choices = isAdmin || status === "completed" || (status === "under_review" && reviewApproved)
+    ? allStatuses
+    : allStatuses.filter((choice) => choice !== "completed")
   const canChange = isAdmin || isOwner
 
   async function changeStatus(nextStatus: TaskStatus) {

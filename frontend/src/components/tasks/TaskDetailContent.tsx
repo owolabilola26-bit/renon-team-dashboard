@@ -6,7 +6,7 @@ import { useAuth } from "@/features/auth/AuthProvider"
 import { useToast } from "@/components/common/Toast"
 import { priorityColor, priorityLabel } from "@/components/common/TaskBadges"
 import { TaskStatusControl } from "@/components/tasks/TaskStatusControl"
-import { createHandoverRequest, createSubtask, createTaskUpdate, deleteSubtask, getTask, listSubtasks, startTask, updateSubtask, updateSubtaskStatus, updateTaskProgress, updateTaskStatus } from "@/services/taskService"
+import { approveTaskReview, createHandoverRequest, createSubtask, createTaskUpdate, deleteSubtask, getTask, listSubtasks, startTask, updateSubtask, updateSubtaskStatus, updateTaskProgress, updateTaskStatus } from "@/services/taskService"
 import type { TaskWithDetails } from "@/services/taskService"
 import type { Subtask, TaskStatus } from "@/types/database"
 import { TextArea, TextField } from "@/components/common/Field"
@@ -199,7 +199,9 @@ export function TaskDetailContent({ task }: { task: TaskWithDetails }) {
 
       <header className="space-y-3">
         <div className="flex flex-wrap gap-2">
-          <TaskStatusControl taskId={taskData.id} status={taskData.status} isAdmin={isAdmin} isOwner={isOwner} onChange={handleStatusChange} />
+          <TaskStatusControl taskId={taskData.id} status={taskData.status} isAdmin={isAdmin} isOwner={isOwner} reviewApproved={taskData.review_approved} onChange={handleStatusChange} />
+          {isAdmin && taskData.status === "under_review" && !taskData.review_approved && <button type="button" className="btn-primary min-h-11" disabled={busy} onClick={() => void withBusy(async () => { const updated = await approveTaskReview(taskData.id); setTaskData((previous) => ({ ...previous, ...updated })); setSuccess("Review approved. The owner can now complete this task.") })}>Approve task</button>}
+          {isAdmin && taskData.status === "under_review" && taskData.review_approved && <span className="inline-flex min-h-11 items-center border border-success px-3 py-1 text-sm font-medium text-success">Approved for completion</span>}
           <span className={`border px-2 py-1 text-xs font-medium ${priorityColor(taskData.priority)}`}>{priorityLabel(taskData.priority)}</span>
           {overdue && <span className="border border-danger px-2 py-1 text-xs font-medium text-danger">Overdue</span>}
         </div>

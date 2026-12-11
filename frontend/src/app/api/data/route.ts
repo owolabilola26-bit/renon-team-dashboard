@@ -41,14 +41,17 @@ async function canSeeTask(db: Awaited<ReturnType<typeof getDb>>, taskId: string,
 }
 
 async function taskDetails(db: Awaited<ReturnType<typeof getDb>>, task: typeof tasks.$inferSelect) {
-  const [owner, followers, updates] = await Promise.all([
+  const [owner, followers, updates, reviewEvents] = await Promise.all([
     db.select().from(profiles).where(eq(profiles.id, task.owner_id)).get(),
     db.select({ follower: taskFollowers, profile: profiles }).from(taskFollowers).leftJoin(profiles, eq(profiles.id, taskFollowers.user_id)).where(eq(taskFollowers.task_id, task.id)).all(),
     db.select({ update: taskUpdates, profile: profiles }).from(taskUpdates).leftJoin(profiles, eq(profiles.id, taskUpdates.author_id)).where(eq(taskUpdates.task_id, task.id)).orderBy(desc(taskUpdates.created_at)).all(),
+    db.select({ action: taskActivity.action }).from(taskActivity).where(and(eq(taskActivity.task_id, task.id), inArray(taskActivity.action, ["task_review_approved", "status_changed"]))).orderBy(desc(taskActivity.created_at)).all(),
   ])
   const followersWithProfiles = followers.map(({ follower, profile }) => ({ ...follower, profiles: profile }))
+  const reviewApproved = task.status === "under_review" && reviewEvents[0]?.action === "task_review_approved"
   return {
     ...task,
+    review_approved: reviewApproved,
     owner: owner ?? null,
     task_followers: followersWithProfiles,
     primaryPartner: followersWithProfiles.find((f) => f.slot === 1)?.profiles ?? null,
@@ -124,6 +127,21 @@ export async function POST(request: Request) {
       if (!task || !(await canSeeTask(db, body.id, me.id, admin))) return ok(null)
       return ok(await taskDetails(db, task))
     }
+    if (action === "task.review.approve") {
+      if (!admin) return fail("Administrator access required", 403)
+      const task = await db.select().from(tasks).where(and(eq(tasks.id, body.id), eq(tasks.is_deleted, false))).get()
+      if (!task) return fail("Task not found", 404)
+      if (task.status !== "under_review") return fail("Only a task under review can be approved.")
+      const latestReviewEvent = await db.select({ action: taskActivity.action }).from(taskActivity)
+        .where(and(eq(taskActivity.task_id, task.id), inArray(taskActivity.action, ["task_review_approved", "status_changed"])))
+        .orderBy(desc(taskActivity.created_at)).get()
+      if (latestReviewEvent?.action !== "task_review_approved") {
+        await logActivity(db, task.id, me.id, "task_review_approved")
+        await notify(db, task.owner_id, task.id, "task_review_approved", "Task review approved", `An administrator approved "${task.title}". You can now complete this task.`)
+      }
+      const updated = await db.select().from(tasks).where(eq(tasks.id, task.id)).get()
+      return ok(updated ? await taskDetails(db, updated) : null)
+    }
     if (action === "task.create") {
       if (!admin) return fail("Administrator access required", 403)
       const v = body.values ?? {}
@@ -192,6 +210,13 @@ export async function POST(request: Request) {
       } else if (action === "task.status") {
         const allowed = new Set(["todo", "in_progress", "under_review", "completed", "blocked"])
         if (!allowed.has(body.status)) return fail("Choose a valid task status.")
+        if (!admin && body.status === "completed") {
+          if (task.status !== "under_review") return fail("Submit the task for review and wait for an administrator to approve it before completing it.")
+          const latestReviewEvent = await db.select({ action: taskActivity.action }).from(taskActivity)
+            .where(and(eq(taskActivity.task_id, id), inArray(taskActivity.action, ["task_review_approved", "status_changed"])))
+            .orderBy(desc(taskActivity.created_at)).get()
+          if (latestReviewEvent?.action !== "task_review_approved") return fail("An administrator must approve this task review before you can complete it.")
+        }
         if (body.status === "under_review" && !admin) {
           const counts = await db.select({ total: sql<number>`count(*)`, done: sql<number>`sum(case when ${subtasks.status} = 'done' then 1 else 0 end)` }).from(subtasks).where(eq(subtasks.task_id, id)).get()
           if ((counts?.total ?? 0) > 0 && counts?.total !== counts?.done) return fail("Complete every subtask before submitting for review.")
