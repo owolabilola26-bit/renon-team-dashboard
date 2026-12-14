@@ -59,7 +59,7 @@ export default function Tasks() {
               {taskFilterOptions.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
             </select>
           </label>
-          <Link href="/tasks/new" className="btn-primary min-h-11">New Task</Link>
+          <Link href="/tasks/new" className="btn-cta min-h-11">New Task</Link>
         </>}
       />
       {error && (

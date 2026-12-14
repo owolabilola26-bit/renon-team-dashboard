@@ -2,52 +2,44 @@
 @tailwind components;
 @tailwind utilities;
 
-/* Pixeloid Sans Bold web conversion, renamed under its SIL OFL Reserved Font Name. */
-@font-face {
-  font-family: "Renon Pixel Display";
-  src: url("/fonts/RenonPixelDisplay-Bold.woff2") format("woff2");
-  font-style: normal;
-  font-weight: 700;
-  font-display: swap;
-}
-
 /* RENON palette and accessible semantic tokens. */
 :root {
-  --c-page: 248 246 239;
+  --c-page: 255 255 255;
   --c-surface: 255 255 255;
-  --c-raised: 244 241 232;
-  --c-line: 143 138 126;
-  --c-ink: 27 29 30;
-  --c-muted: 91 93 93;
+  --c-raised: 245 245 245;
+  --c-line: 229 229 229;
+  --c-ink: 17 17 17;
+  --c-muted: 102 102 102;
   --c-accent: 250 236 33;
   --c-on-accent: 0 0 0;
   --c-info: 0 87 107;
   --c-brand-blue: 16 182 222;
   --c-danger: 143 29 23;
   --c-success: 20 83 45;
-  --c-focus: 0 87 107;
+  --c-focus: 16 182 222;
+  --c-focus-inner: 17 17 17;
   --c-overlay: 0 0 0;
-  --c-shadow: 70 67 54;
-  --c-disabled-bg: 220 217 208;
-  --c-disabled-ink: 78 78 73;
-  --c-disabled-line: 91 93 93;
+  --c-shadow: 0 0 0;
+  --c-disabled-bg: 245 245 245;
+  --c-disabled-ink: 102 102 102;
+  --c-disabled-line: 204 204 204;
 
-  --c-chip-todo-bg: 233 231 223;
-  --c-chip-todo-ink: 53 55 53;
-  --c-chip-todo-line: 126 121 110;
-  --c-chip-blue-bg: 223 244 248;
+  --c-chip-todo-bg: 245 245 245;
+  --c-chip-todo-ink: 64 64 64;
+  --c-chip-todo-line: 204 204 204;
+  --c-chip-blue-bg: 224 246 250;
   --c-chip-blue-ink: 0 87 107;
   --c-chip-blue-line: 0 87 107;
-  --c-chip-yellow-bg: 255 247 179;
-  --c-chip-yellow-ink: 81 72 0;
-  --c-chip-yellow-line: 81 72 0;
-  --c-chip-green-bg: 226 244 231;
+  --c-chip-yellow-bg: 255 249 194;
+  --c-chip-yellow-ink: 82 68 0;
+  --c-chip-yellow-line: 130 106 0;
+  --c-chip-green-bg: 225 244 231;
   --c-chip-green-ink: 20 83 45;
   --c-chip-green-line: 20 83 45;
-  --c-chip-red-bg: 251 228 225;
+  --c-chip-red-bg: 252 232 230;
   --c-chip-red-ink: 143 29 23;
   --c-chip-red-line: 143 29 23;
-  --c-chip-high-bg: 251 232 197;
+  --c-chip-high-bg: 255 240 214;
   --c-chip-high-ink: 104 64 0;
   --c-chip-high-line: 104 64 0;
 
@@ -69,6 +61,7 @@
   --c-danger: 255 107 107;
   --c-success: 74 222 128;
   --c-focus: 16 182 222;
+  --c-focus-inner: 255 255 255;
   --c-overlay: 0 0 0;
   --c-shadow: 16 182 222;
   --c-disabled-bg: 46 46 46;
@@ -100,8 +93,8 @@
 @layer base {
   html { color-scheme: light; }
   html.dark { color-scheme: dark; }
-  body { @apply bg-page text-ink font-sans antialiased; font-weight: 400; }
-  h1, h2, h3, h4, h5, h6 { @apply font-pixel font-bold; }
+  body { @apply bg-page text-ink font-sans antialiased; font-size: 16px; font-weight: 400; }
+  h1, h2, h3, h4, h5, h6 { @apply font-sans; }
   :focus-visible { outline: 3px solid rgb(var(--c-focus)); outline-offset: 2px; }
   ::selection { background: rgb(var(--c-accent)); color: rgb(var(--c-on-accent)); }
 }
@@ -111,7 +104,8 @@
     @apply inline-flex items-center justify-center gap-2 border-2 border-ink px-4 py-2.5 text-sm font-medium transition-transform
            disabled:cursor-not-allowed;
   }
-  .btn-primary { @apply btn bg-accent text-on-accent shadow-pixel-sm enabled:hover:-translate-x-px enabled:hover:-translate-y-px enabled:active:translate-x-px enabled:active:translate-y-px enabled:active:shadow-none; }
+  .btn-primary { @apply btn bg-ink text-page; border-radius: 9999px; border-color: rgb(var(--c-ink)); box-shadow: none; }
+  .btn-cta { @apply btn bg-accent text-on-accent; border-radius: 9999px; border-color: rgb(var(--c-accent)); box-shadow: none; }
   .btn-secondary { @apply btn bg-transparent text-ink enabled:hover:bg-raised; }
   .field { @apply w-full border-2 border-line bg-page px-3 py-2.5 text-sm text-ink placeholder:text-muted focus:border-ink; }
 
@@ -128,6 +122,53 @@
   .chip-priority-urgent { background: rgb(var(--c-chip-red-bg)); color: rgb(var(--c-chip-red-ink)); border-color: rgb(var(--c-chip-red-line)); }
   .chip-priority-high { background: rgb(var(--c-chip-high-bg)); color: rgb(var(--c-chip-high-ink)); border-color: rgb(var(--c-chip-high-line)); }
   .chip-priority-unknown { background: rgb(var(--c-chip-todo-bg)); color: rgb(var(--c-chip-todo-ink)); border-color: rgb(var(--c-chip-todo-line)); }
+}
+
+/* Match the Renon website's restrained sans-serif type scale. */
+h1, h2, h3, h4, h5, h6 {
+  font-family: Helvetica, "Helvetica Neue", Arial, sans-serif;
+  font-weight: 400 !important;
+  letter-spacing: -0.5px;
+  line-height: 1.15;
+}
+
+h1 {
+  font-size: clamp(28px, calc(20px + 1.4vw), 40px) !important;
+}
+
+button, input, select, textarea {
+  font-family: Helvetica, "Helvetica Neue", Arial, sans-serif;
+}
+
+button { font-weight: 500; }
+
+/* Surface cards use the website's fine border and quiet shadow in light mode. */
+:root:not(.dark) .border-2.border-line.bg-surface {
+  border-width: 1px;
+  box-shadow: 0 2px 8px rgb(var(--c-shadow) / 0.06);
+}
+
+/* Preserve the existing dark button palette and pixel shadow. */
+.dark .btn-primary,
+.dark .btn-cta {
+  border-radius: 2px;
+  border-color: rgb(var(--c-ink));
+  background: rgb(var(--c-accent));
+  color: rgb(var(--c-on-accent));
+  box-shadow: 3px 3px 0 0 rgb(var(--c-shadow));
+}
+
+.dark .btn-primary:enabled:hover,
+.dark .btn-cta:enabled:hover { transform: translate(-1px, -1px); }
+.dark .btn-primary:enabled:active,
+.dark .btn-cta:enabled:active { transform: translate(1px, 1px); box-shadow: none; }
+
+.dark .shadow-pixel { box-shadow: 4px 4px 0 0 rgb(var(--c-shadow)); }
+.dark .shadow-pixel-sm { box-shadow: 3px 3px 0 0 rgb(var(--c-shadow)); }
+
+:root:not(.dark) :focus-visible {
+  outline-color: rgb(var(--c-focus-inner));
+  box-shadow: 0 0 0 5px rgb(var(--c-focus));
 }
 
 .sidebar-drawer-backdrop { background: rgb(var(--c-overlay) / .72); }

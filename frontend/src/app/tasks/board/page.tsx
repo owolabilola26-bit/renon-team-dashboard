@@ -83,7 +83,7 @@ export default function TaskBoard() {
       <PageHeader
         title="Task Board"
         description="Swipe through columns on mobile, or drag tasks to change their status."
-        actions={isAdmin && <Link href="/tasks/new" className="btn-primary min-h-11">New Task</Link>}
+        actions={isAdmin && <Link href="/tasks/new" className="btn-cta min-h-11">New Task</Link>}
       />
       {error && (
         <div className="mb-4 p-3 rounded-md bg-destructive/10 text-destructive border border-destructive/20">

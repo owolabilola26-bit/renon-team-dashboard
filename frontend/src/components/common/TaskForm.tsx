@@ -228,7 +228,7 @@ export function TaskForm({ ownerId: preSelectedOwner, onSuccess }: Props) {
       </div>
 
       <div className="flex flex-wrap gap-3 pt-4">
-        <button type="submit" className="btn-primary" disabled={busy}>
+        <button type="submit" className="btn-cta" disabled={busy}>
           {busy ? "Creating…" : "Create Task"}
         </button>
         <button type="button" className="btn-secondary" onClick={() => router.back()} disabled={busy}>

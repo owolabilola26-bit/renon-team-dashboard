@@ -32,11 +32,10 @@ const config: Config = {
         foreground: "var(--foreground)",
       },
       fontFamily: {
-        sans: ['Poppins', 'system-ui', 'sans-serif'],
-        pixel: ['"Renon Pixel Display"', 'Poppins', 'system-ui', 'sans-serif'],
+        sans: ['Helvetica', '"Helvetica Neue"', 'Arial', 'sans-serif'],
       },
       borderRadius: { DEFAULT: '2px', md: '2px', lg: '2px' },
-      boxShadow: { pixel: '4px 4px 0 0 rgb(var(--c-shadow))', 'pixel-sm': '3px 3px 0 0 rgb(var(--c-shadow))' },
+      boxShadow: { pixel: '0 4px 16px rgb(var(--c-shadow) / 0.08)', 'pixel-sm': '0 2px 8px rgb(var(--c-shadow) / 0.08)' },
     },
   },
   plugins: [],

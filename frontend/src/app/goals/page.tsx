@@ -111,7 +111,7 @@ export default function Goals() {
       <PageHeader
         title="Monthly Goals"
         description="What the team is working towards this month."
-        actions={isAdmin && <button type="button" className="btn-primary min-h-11" onClick={() => setCreating((value) => !value)}>{creating ? "Cancel" : "New Goal"}</button>}
+        actions={isAdmin && <button type="button" className={`${creating ? "btn-primary" : "btn-cta"} min-h-11`} onClick={() => setCreating((value) => !value)}>{creating ? "Cancel" : "New Goal"}</button>}
       />
       {error && (
         <div className="mb-4 p-3 rounded-md bg-destructive/10 text-destructive border border-destructive/20">
@@ -167,7 +167,7 @@ export default function Goals() {
                 <option value="archived">Archived</option>
               </select>
             </div>
-            <button type="submit" className="btn-primary">
+            <button type="submit" className="btn-cta">
               Create Goal
             </button>
           </form>
