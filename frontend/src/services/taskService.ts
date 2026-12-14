@@ -21,6 +21,15 @@ export interface TaskWithDetails extends Task {
   primaryPartner?: Profile | null
   secondPartner?: Profile | null
   review_approved?: boolean
+  review_requirements?: TaskReviewRequirement[]
+}
+
+export interface TaskReviewRequirement {
+  user_id: string
+  name: string
+  role: string
+  submitted_at: string | null
+  comment: string | null
 }
 
 export interface MonthlyGoalInput {
@@ -66,6 +75,7 @@ export async function updateTask(id: string, updates: {
 }) { return call<void>("task.update", { id, values: updates }) }
 export function updateTaskStatus(id: string, status: TaskStatus) { return call<TaskWithDetails>("task.status", { id, status }) }
 export function approveTaskReview(id: string) { return call<TaskWithDetails>("task.review.approve", { id }) }
+export function submitTaskReview(id: string, comment: string) { return call<TaskWithDetails>("task.review.submit", { id, comment }) }
 export function startTask(id: string) { return call<Task>("task.start", { id }) }
 export function updateTaskProgress(id: string, progressPercent: number) { return call<TaskWithDetails>("task.progress", { id, progressPercent }) }
 export function deleteTask(id: string) { return call<void>("task.delete", { id }) }

@@ -45,13 +45,47 @@ async function taskDetails(db: Awaited<ReturnType<typeof getDb>>, task: typeof t
     db.select().from(profiles).where(eq(profiles.id, task.owner_id)).get(),
     db.select({ follower: taskFollowers, profile: profiles }).from(taskFollowers).leftJoin(profiles, eq(profiles.id, taskFollowers.user_id)).where(eq(taskFollowers.task_id, task.id)).all(),
     db.select({ update: taskUpdates, profile: profiles }).from(taskUpdates).leftJoin(profiles, eq(profiles.id, taskUpdates.author_id)).where(eq(taskUpdates.task_id, task.id)).orderBy(desc(taskUpdates.created_at)).all(),
-    db.select({ action: taskActivity.action }).from(taskActivity).where(and(eq(taskActivity.task_id, task.id), inArray(taskActivity.action, ["task_review_approved", "status_changed"]))).orderBy(desc(taskActivity.created_at)).all(),
+    db.select({ id: taskActivity.id, action: taskActivity.action, actor_id: taskActivity.actor_id, details: taskActivity.details, created_at: taskActivity.created_at, profile: profiles })
+      .from(taskActivity).leftJoin(profiles, eq(profiles.id, taskActivity.actor_id))
+      .where(and(eq(taskActivity.task_id, task.id), inArray(taskActivity.action, ["task_review_submitted", "task_review_approved", "status_changed"])))
+      .orderBy(desc(taskActivity.created_at)).all(),
   ])
   const followersWithProfiles = followers.map(({ follower, profile }) => ({ ...follower, profiles: profile }))
-  const reviewApproved = task.status === "under_review" && reviewEvents[0]?.action === "task_review_approved"
+  const reviewStart = task.status === "under_review"
+    ? reviewEvents.find((event) => event.action === "status_changed" && event.details?.to === "under_review")
+    : undefined
+  const reviewCycleId = typeof reviewStart?.details?.review_cycle_id === "string" ? reviewStart.details.review_cycle_id : reviewStart?.id
+  const cycleEvents = reviewEvents.filter((event) => event.action !== "status_changed" && event.details?.cycle_id === reviewCycleId)
+  const latestReviewDecision = cycleEvents[0]
+  const latestSubmissionByReviewer = new Map<string, typeof reviewEvents[number]>()
+  for (const event of cycleEvents) {
+    if (event.action === "task_review_submitted" && event.actor_id && !latestSubmissionByReviewer.has(event.actor_id)) {
+      latestSubmissionByReviewer.set(event.actor_id, event)
+    }
+  }
+  const reviewers = new Map<string, { user_id: string; name: string; role: string }>()
+  if (task.owner_id) reviewers.set(task.owner_id, { user_id: task.owner_id, name: owner?.display_name || owner?.full_name || "Task owner", role: "Owner" })
+  for (const follower of followersWithProfiles) {
+    if (reviewers.has(follower.user_id)) continue
+    reviewers.set(follower.user_id, {
+      user_id: follower.user_id,
+      name: follower.profiles?.display_name || follower.profiles?.full_name || `Partner ${follower.slot}`,
+      role: `Follow-up partner ${follower.slot}`,
+    })
+  }
+  const review_requirements = [...reviewers.values()].map((reviewer) => {
+    const submission = latestSubmissionByReviewer.get(reviewer.user_id)
+    return {
+      ...reviewer,
+      submitted_at: submission?.created_at ?? null,
+      comment: typeof submission?.details?.comment === "string" ? submission.details.comment : null,
+    }
+  })
+  const review_approved = task.status === "under_review" && latestReviewDecision?.action === "task_review_approved"
   return {
     ...task,
-    review_approved: reviewApproved,
+    review_approved,
+    review_requirements,
     owner: owner ?? null,
     task_followers: followersWithProfiles,
     primaryPartner: followersWithProfiles.find((f) => f.slot === 1)?.profiles ?? null,
@@ -127,16 +161,45 @@ export async function POST(request: Request) {
       if (!task || !(await canSeeTask(db, body.id, me.id, admin))) return ok(null)
       return ok(await taskDetails(db, task))
     }
+    if (action === "task.review.submit") {
+      const task = await db.select().from(tasks).where(and(eq(tasks.id, body.id), eq(tasks.is_deleted, false))).get()
+      if (!task) return fail("Task not found", 404)
+      if (task.status !== "under_review") return fail("Reviews can only be submitted while the task is under review.")
+      const assignedFollower = await db.select({ id: taskFollowers.id }).from(taskFollowers)
+        .where(and(eq(taskFollowers.task_id, task.id), eq(taskFollowers.user_id, me.id))).get()
+      if (task.owner_id !== me.id && !assignedFollower) return fail("Only the task owner and assigned follow-up partners can submit a review.", 403)
+      const note = typeof body.comment === "string" ? body.comment.trim() : ""
+      if (!note || note.length > 2000) return fail("Enter a review comment of 1 to 2,000 characters.")
+      const reviewStart = await db.select({ id: taskActivity.id, details: taskActivity.details }).from(taskActivity)
+        .where(and(eq(taskActivity.task_id, task.id), eq(taskActivity.action, "status_changed")))
+        .orderBy(desc(taskActivity.created_at)).all()
+        .then((events) => events.find((event) => event.details?.to === "under_review"))
+      if (!reviewStart) return fail("The review period could not be found. Ask an administrator to check this task.")
+      const cycleId = typeof reviewStart.details?.review_cycle_id === "string" ? reviewStart.details.review_cycle_id : reviewStart.id
+      const currentDetails = await taskDetails(db, task)
+      if (currentDetails.review_approved) return fail("This review has already been approved.")
+      await logActivity(db, task.id, me.id, "task_review_submitted", { cycle_id: cycleId, comment: note })
+      const admins = await db.select({ id: profiles.id }).from(profiles).where(eq(profiles.is_admin, true)).all()
+      for (const adminProfile of admins) {
+        if (adminProfile.id !== me.id) await notify(db, adminProfile.id, task.id, "task_review_submitted", "Task review submitted", `${me.full_name} submitted a review for "${task.title}".`)
+      }
+      const updated = await db.select().from(tasks).where(eq(tasks.id, task.id)).get()
+      return ok(updated ? await taskDetails(db, updated) : null)
+    }
     if (action === "task.review.approve") {
       if (!admin) return fail("Administrator access required", 403)
       const task = await db.select().from(tasks).where(and(eq(tasks.id, body.id), eq(tasks.is_deleted, false))).get()
       if (!task) return fail("Task not found", 404)
       if (task.status !== "under_review") return fail("Only a task under review can be approved.")
-      const latestReviewEvent = await db.select({ action: taskActivity.action }).from(taskActivity)
-        .where(and(eq(taskActivity.task_id, task.id), inArray(taskActivity.action, ["task_review_approved", "status_changed"])))
-        .orderBy(desc(taskActivity.created_at)).get()
-      if (latestReviewEvent?.action !== "task_review_approved") {
-        await logActivity(db, task.id, me.id, "task_review_approved")
+      const reviewDetails = await taskDetails(db, task)
+      const missingReviews = reviewDetails.review_requirements.filter((reviewer) => !reviewer.submitted_at)
+      if (missingReviews.length) return fail(`Waiting for review from: ${missingReviews.map((reviewer) => reviewer.name).join(", ")}.`)
+      if (!reviewDetails.review_approved) {
+        const reviewCycleId = reviewDetails.review_requirements.length ? (await db.select({ details: taskActivity.details, id: taskActivity.id }).from(taskActivity)
+          .where(and(eq(taskActivity.task_id, task.id), eq(taskActivity.action, "status_changed"))).orderBy(desc(taskActivity.created_at)).all())
+          .find((event) => event.details?.to === "under_review") : null
+        const cycleId = typeof reviewCycleId?.details?.review_cycle_id === "string" ? reviewCycleId.details.review_cycle_id : reviewCycleId?.id
+        await logActivity(db, task.id, me.id, "task_review_approved", { cycle_id: cycleId ?? null })
         await notify(db, task.owner_id, task.id, "task_review_approved", "Task review approved", `An administrator approved "${task.title}". You can now complete this task.`)
       }
       const updated = await db.select().from(tasks).where(eq(tasks.id, task.id)).get()
@@ -210,19 +273,20 @@ export async function POST(request: Request) {
       } else if (action === "task.status") {
         const allowed = new Set(["todo", "in_progress", "under_review", "completed", "blocked"])
         if (!allowed.has(body.status)) return fail("Choose a valid task status.")
-        if (!admin && body.status === "completed") {
-          if (task.status !== "under_review") return fail("Submit the task for review and wait for an administrator to approve it before completing it.")
-          const latestReviewEvent = await db.select({ action: taskActivity.action }).from(taskActivity)
-            .where(and(eq(taskActivity.task_id, id), inArray(taskActivity.action, ["task_review_approved", "status_changed"])))
-            .orderBy(desc(taskActivity.created_at)).get()
-          if (latestReviewEvent?.action !== "task_review_approved") return fail("An administrator must approve this task review before you can complete it.")
+        if (body.status === "completed") {
+          if (!admin && task.status !== "under_review") return fail("Submit the task for review and wait for an administrator to approve it before completing it.")
+          if (task.status === "under_review") {
+            const details = await taskDetails(db, task)
+            if (!details.review_approved) return fail("An administrator must approve the submitted owner and partner reviews before you can complete this task.")
+          }
         }
         if (body.status === "under_review" && !admin) {
           const counts = await db.select({ total: sql<number>`count(*)`, done: sql<number>`sum(case when ${subtasks.status} = 'done' then 1 else 0 end)` }).from(subtasks).where(eq(subtasks.task_id, id)).get()
           if ((counts?.total ?? 0) > 0 && counts?.total !== counts?.done) return fail("Complete every subtask before submitting for review.")
         }
         await db.update(tasks).set({ status: body.status, completed_at: body.status === "completed" ? now() : null, updated_at: now() }).where(eq(tasks.id, id)).run()
-        await logActivity(db, id, me.id, "status_changed", { from: task.status, to: body.status })
+        const reviewCycleId = body.status === "under_review" ? uuid() : undefined
+        await logActivity(db, id, me.id, "status_changed", { from: task.status, to: body.status, ...(reviewCycleId ? { review_cycle_id: reviewCycleId } : {}) })
         const recipientIds = new Set([task.owner_id, ...(await db.select({ user_id: taskFollowers.user_id }).from(taskFollowers).where(eq(taskFollowers.task_id, id)).all()).map((f) => f.user_id)])
         for (const userId of recipientIds) if (userId !== me.id) await notify(db, userId, id, "status_changed", "Task status changed", `${me.full_name} changed task "${task.title}" status to ${body.status}.`)
       } else if (action === "task.progress") {

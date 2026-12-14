@@ -6,7 +6,7 @@ import { useAuth } from "@/features/auth/AuthProvider"
 import { useToast } from "@/components/common/Toast"
 import { priorityColor, priorityLabel } from "@/components/common/TaskBadges"
 import { TaskStatusControl } from "@/components/tasks/TaskStatusControl"
-import { approveTaskReview, createHandoverRequest, createSubtask, createTaskUpdate, deleteSubtask, getTask, listSubtasks, startTask, updateSubtask, updateSubtaskStatus, updateTaskProgress, updateTaskStatus } from "@/services/taskService"
+import { approveTaskReview, createHandoverRequest, createSubtask, createTaskUpdate, deleteSubtask, getTask, listSubtasks, startTask, submitTaskReview, updateSubtask, updateSubtaskStatus, updateTaskProgress, updateTaskStatus } from "@/services/taskService"
 import type { TaskWithDetails } from "@/services/taskService"
 import type { Subtask, TaskStatus } from "@/types/database"
 import { TextArea, TextField } from "@/components/common/Field"
@@ -26,6 +26,7 @@ export function TaskDetailContent({ task }: { task: TaskWithDetails }) {
   const [editingSubtask, setEditingSubtask] = useState<string | null>(null)
   const [subtaskDraft, setSubtaskDraft] = useState({ title: "", description: "", dueDate: "" })
   const [newUpdateNote, setNewUpdateNote] = useState("")
+  const [reviewNote, setReviewNote] = useState("")
   const [progressDraft, setProgressDraft] = useState(task.progress_percent)
   const [editingProgress, setEditingProgress] = useState(false)
   const [showHandover, setShowHandover] = useState(false)
@@ -37,6 +38,9 @@ export function TaskDetailContent({ task }: { task: TaskWithDetails }) {
   useEffect(() => { setTaskData(task) }, [task])
   const canEditSubtasks = isAdmin || profile?.id === taskData.owner_id
   const isOwner = profile?.id === taskData.owner_id
+  const isAssignedPartner = Boolean(profile?.id && taskData.task_followers?.some((follower) => follower.user_id === profile.id))
+  const myReview = taskData.review_requirements?.find((reviewer) => reviewer.user_id === profile?.id)
+  const missingReviews = taskData.review_requirements?.filter((reviewer) => !reviewer.submitted_at) ?? []
   const doneCount = useMemo(() => subtasks.filter((item) => item.status === "done").length, [subtasks])
   const canHandover = isOwner && ["in_progress", "under_review"].includes(taskData.status) && taskData.task_followers?.some((item) => item.slot === 1)
   const overdue = Boolean(taskData.due_date && new Date(`${taskData.due_date}T00:00:00`) < new Date(new Date().toDateString()) && taskData.status !== "completed")
@@ -160,6 +164,17 @@ export function TaskDetailContent({ task }: { task: TaskWithDetails }) {
     }
   }
 
+  async function handleReviewSubmit(event: React.FormEvent) {
+    event.preventDefault()
+    if (!reviewNote.trim()) return
+    await withBusy(async () => {
+      const updated = await submitTaskReview(taskData.id, reviewNote)
+      setTaskData((previous) => ({ ...previous, ...updated }))
+      setReviewNote("")
+      setSuccess("Your review was submitted to the administrator.")
+    })
+  }
+
   async function handleAddUpdate(event: React.FormEvent) {
     event.preventDefault()
     if (!newUpdateNote.trim()) return
@@ -200,7 +215,7 @@ export function TaskDetailContent({ task }: { task: TaskWithDetails }) {
       <header className="space-y-3">
         <div className="flex flex-wrap gap-2">
           <TaskStatusControl taskId={taskData.id} status={taskData.status} isAdmin={isAdmin} isOwner={isOwner} reviewApproved={taskData.review_approved} onChange={handleStatusChange} />
-          {isAdmin && taskData.status === "under_review" && !taskData.review_approved && <button type="button" className="btn-primary min-h-11" disabled={busy} onClick={() => void withBusy(async () => { const updated = await approveTaskReview(taskData.id); setTaskData((previous) => ({ ...previous, ...updated })); setSuccess("Review approved. The owner can now complete this task.") })}>Approve task</button>}
+          {isAdmin && taskData.status === "under_review" && !taskData.review_approved && <button type="button" className="btn-primary min-h-11" disabled={busy || missingReviews.length > 0} onClick={() => void withBusy(async () => { const updated = await approveTaskReview(taskData.id); setTaskData((previous) => ({ ...previous, ...updated })); setSuccess("Review approved. The owner can now complete this task.") })}>Approve task</button>}
           {isAdmin && taskData.status === "under_review" && taskData.review_approved && <span className="inline-flex min-h-11 items-center border border-success px-3 py-1 text-sm font-medium text-success">Approved for completion</span>}
           <span className={`border px-2 py-1 text-xs font-medium ${priorityColor(taskData.priority)}`}>{priorityLabel(taskData.priority)}</span>
           {overdue && <span className="border border-danger px-2 py-1 text-xs font-medium text-danger">Overdue</span>}
@@ -219,6 +234,20 @@ export function TaskDetailContent({ task }: { task: TaskWithDetails }) {
 
       {actionError && <p role="alert" className="border-2 border-danger bg-danger/10 p-3 text-sm text-danger">{actionError}</p>}
       {success && <p role="status" className="border-2 border-success bg-success/10 p-3 text-sm text-success">{success}</p>}
+
+      {taskData.status === "under_review" && <section className="space-y-4 border-2 border-line bg-surface p-4 sm:p-5" aria-labelledby="review-heading">
+        <div><h2 id="review-heading" className="text-lg font-semibold">Owner and partner reviews</h2><p className="mt-1 text-sm text-muted">The administrator can approve this task after everyone assigned to review has submitted feedback.</p></div>
+        <ul className="space-y-3">{taskData.review_requirements?.map((reviewer) => <li key={reviewer.user_id} className="border border-line bg-page p-3">
+          <div className="flex flex-wrap justify-between gap-2 text-sm"><span className="font-semibold">{reviewer.name} <span className="font-normal text-muted">({reviewer.role})</span></span><span className={reviewer.submitted_at ? "text-success" : "text-muted"}>{reviewer.submitted_at ? "Review submitted" : "Waiting for review"}</span></div>
+          {reviewer.comment && <p className="mt-2 whitespace-pre-wrap text-sm">{reviewer.comment}</p>}
+        </li>)}</ul>
+        {missingReviews.length > 0 && isAdmin && <p className="text-sm text-muted">Waiting for: {missingReviews.map((reviewer) => reviewer.name).join(", ")}</p>}
+        {isAssignedPartner && !isOwner && <p className="text-sm text-muted">Your review is {myReview?.submitted_at ? "submitted" : "still needed"}.</p>}
+        {(isOwner || isAssignedPartner) && !taskData.review_approved && <form onSubmit={handleReviewSubmit} className="space-y-3 border-t border-line pt-4">
+          <TextArea label={myReview?.submitted_at ? "Update your review" : "Your review"} value={reviewNote} onChange={(event) => setReviewNote(event.target.value)} rows={3} maxLength={2000} placeholder="Share your review of the completed work…" required />
+          <button type="submit" className="btn-secondary min-h-11" disabled={busy || !reviewNote.trim()}>{myReview?.submitted_at ? "Update review" : "Submit review"}</button>
+        </form>}
+      </section>}
 
       {editingProgress && subtasks.length === 0 && <form onSubmit={handleProgress} className="flex flex-wrap items-end gap-3 border-2 border-line bg-surface p-4">
         <label className="text-sm font-medium">Progress (%)<input type="number" min={0} max={100} value={progressDraft} onChange={(event) => setProgressDraft(Number(event.target.value))} className="field mt-1 w-32" /></label>
